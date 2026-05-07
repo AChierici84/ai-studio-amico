@@ -141,6 +141,48 @@ La build viene generata nella cartella `dist`.
 
 ---
 
+## Deploy su Hugging Face Spaces
+
+Questa app e **full stack** (frontend React + backend Express), quindi va pubblicata come **Docker Space**.
+
+### 1. Crea uno Space
+- Vai su Hugging Face Spaces
+- Crea un nuovo Space
+- Seleziona **SDK: Docker**
+- Collega il repository oppure carica i file
+
+### 2. File necessari (gia inclusi)
+- `Dockerfile`
+- `.dockerignore`
+- `server.js` (serve API + frontend buildato)
+
+### 3. Configura i Secrets nello Space
+Imposta almeno:
+- `OPENAI_API_KEY` (obbligatoria)
+
+Opzionali:
+- `OPENAI_MODEL`
+- `OPENAI_IMAGE_MODEL`
+- `OPENAI_IMAGE_SIZE`
+- `OPENAI_IMAGE_QUALITY`
+- `OPENAI_IO_LOG`
+- `OPENAI_IO_LOG_MAX_CHARS`
+
+Nota: la porta e gestita da `PORT` e nel Dockerfile e gia impostata a `7860`.
+
+### 4. Avvio
+Lo Space builda automaticamente l'immagine Docker e avvia:
+
+```bash
+npm start
+```
+
+Il server Express serve:
+- endpoint API (`/api/*`)
+- frontend statico buildato (`dist`) su root (`/`)
+
+---
+
 ## Struttura del progetto
 
 ```text

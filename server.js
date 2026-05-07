@@ -2,15 +2,23 @@ import express from 'express'
 import cors from 'cors'
 import fetch from 'node-fetch'
 import dotenv from 'dotenv'
+import path from 'path'
+import { fileURLToPath } from 'url'
 
 dotenv.config()
 
 const app = express()
 const PORT = process.env.PORT || 3001
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+const DIST_DIR = path.join(__dirname, 'dist')
 
 app.use(cors())
 app.use(express.json())
+
+// In production (and Docker Spaces), serve the built React app from /dist.
+app.use(express.static(DIST_DIR))
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
 const OPENAI_IMAGE_URL = 'https://api.openai.com/v1/images/generations'
@@ -870,6 +878,10 @@ app.post('/api/evaluate-quiz', async (req, res) => {
     console.error('Errore evaluate-quiz:', error)
     res.status(500).json({ error: 'Errore durante la valutazione del quiz' })
   }
+})
+
+app.get('/{*path}', (req, res) => {
+  res.sendFile(path.join(DIST_DIR, 'index.html'))
 })
 
 app.listen(PORT, () => {
