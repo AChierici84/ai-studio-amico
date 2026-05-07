@@ -206,6 +206,22 @@
   cursor: pointer;
 }
 
+.mic-button.mic-unsupported {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: grayscale(80%);
+}
+
+.mic-error {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #FFF3E0;
+  border-left: 4px solid #FF5722;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #BF360C;
+}
+
 .listening-indicator {
   display: flex;
   align-items: center;
