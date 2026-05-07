@@ -59,6 +59,11 @@ Demo online: https://huggingface.co/spaces/AChierici84/StudioAmico
 - Selezione automatica della voce italiana maschile/giovane più naturale disponibile
 - Pulizia del Markdown prima della lettura vocale
 
+### PWA installabile
+- Manifest web app e icona installabile
+- Service worker con cache base per shell e asset statici
+- Avvio in modalita standalone su dispositivi compatibili
+
 ### Immagini didattiche
 - Generazione separata dal flusso chat (risposta testuale immediata)
 - Prompt specifici per argomento con vincoli visivi concreti
@@ -94,6 +99,7 @@ Demo online: https://huggingface.co/spaces/AChierici84/StudioAmico
 | AI immagini | OpenAI Images (`gpt-image-1`) |
 | Markdown | react-markdown, remark-gfm |
 | Voce | Web Speech API |
+| PWA | Web App Manifest, Service Worker |
 | PDF | iframe `srcdoc` + `window.print()` |
 
 ---

@@ -1,0 +1,20 @@
+{
+  "name": "AI Studio Amico",
+  "short_name": "Studio Amico",
+  "description": "App educativa con studio guidato, ripasso, quiz e interrogazione da foto.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5e7c0",
+  "theme_color": "#f6c72a",
+  "orientation": "portrait-primary",
+  "lang": "it",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
