@@ -1,6 +1,20 @@
+---
+title: AI Studio Amico
+emoji: 🤖
+colorFrom: yellow
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # AI Studio Amico
 
+[![Apri la demo su Hugging Face Spaces](https://img.shields.io/badge/Demo-Hugging%20Face%20Spaces-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/spaces/AChierici84/StudioAmico)
+
 App educativa interattiva per studenti delle scuole primarie e medie. Combina una lavagna digitale, un robot animato, input vocale e percorsi guidati per studio, ripasso e quiz.
+
+Demo online: https://huggingface.co/spaces/AChierici84/StudioAmico
 
 ## Flusso di utilizzo
 
