@@ -21,10 +21,11 @@ App educativa interattiva per studenti delle scuole primarie e medie. Combina un
 - Scelta tra tre aree di lavoro
 - Selezione materia
 
-### Tre aree didattiche
+### Aree didattiche
 - **Studiamo insieme** — spiegazioni guidate e supporto passo-passo
 - **Ripasso** — riepiloghi, concetti chiave e schemi visuali
 - **Quiz interattivo** — 5 domande progressive con valutazione finale e feedback
+- **Interrogazione da foto** — carichi pagine di libro/quaderno e il quiz viene creato sulle immagini
 
 ### Lavagna interattiva
 - Rendering Markdown
@@ -39,6 +40,7 @@ App educativa interattiva per studenti delle scuole primarie e medie. Combina un
 ### Input multimodale
 - Scrittura da tastiera
 - Dettatura vocale con Web Speech API
+- Upload foto (anche da fotocamera su mobile) nella modalita *Interrogazione da foto*
 - Sintesi vocale delle risposte del bot
 - Selezione automatica della voce italiana maschile/giovane più naturale disponibile
 - Pulizia del Markdown prima della lettura vocale
@@ -170,7 +172,9 @@ ai-studio-amico/
 | POST | `/api/generate-visuals` | Genera immagini didattiche |
 | POST | `/api/extract` | Estrae classe, materia o argomento dal testo |
 | POST | `/api/generate-quiz` | Genera 5 domande del quiz |
+| POST | `/api/generate-photo-quiz` | Genera 5 domande basate sulle foto caricate |
 | POST | `/api/evaluate-quiz` | Valuta il quiz completato |
+| POST | `/api/evaluate-photo-quiz` | Valuta risposte basandosi sulle foto caricate |
 | POST | `/api/summarize-lesson` | Riassunto AI dell'intera lezione (usato dal PDF) |
 
 ---
@@ -189,6 +193,12 @@ ai-studio-amico/
 2. Il backend genera 5 domande progressive
 3. L'utente risponde una domanda alla volta
 4. Il backend valuta e costruisce il riepilogo finale
+
+### Interrogazione da foto
+1. L'utente seleziona la modalita **Interrogazione da foto**
+2. Carica una o piu foto delle pagine da studiare
+3. Il backend analizza le immagini e genera 5 domande coerenti
+4. Le risposte vengono valutate sul contenuto visibile nelle foto
 
 ### PDF di fine lezione
 1. L'utente preme "Fine lezione · Stampa PDF"

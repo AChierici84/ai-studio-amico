@@ -405,14 +405,16 @@
 @media (max-width: 768px) {
   .app-container {
     --board-width: min(96vw, 760px);
-    --board-min-height: 420px;
-    --board-max-height: 420px;
-    --board-scale: 0.96;
+    --board-min-height: 360px;
+    --board-max-height: 360px;
+    --board-scale: 1;
     --side-column-width: 100%;
+    padding: 12px;
+    padding-bottom: 96px;
   }
 
   .page-logo-wrap {
-    margin-bottom: -8px;
+    margin-bottom: -4px;
   }
 
   .onboarding-card {
@@ -445,7 +447,7 @@
   }
 
   .whiteboard-stage {
-    padding-bottom: 12px;
+    padding-bottom: 8px;
   }
 
   .progress-badge {
@@ -457,10 +459,15 @@
 
   .whiteboard-layout {
     grid-template-columns: 1fr;
+    gap: 10px;
   }
 
   .side-bot-wrap {
-    min-height: 340px;
+    min-height: 230px;
+  }
+
+  .side-column {
+    gap: 10px;
   }
 
   .topic-badge-wrap {
@@ -470,21 +477,90 @@
 
   .topic-badge {
     max-width: calc(100% - 12px);
+    padding: 8px 12px;
+    border-width: 2px;
+  }
+
+  .topic-badge-label,
+  .topic-badge-value {
+    font-size: 13px;
   }
 
   .level-card {
     width: 100%;
+    padding: 12px 10px;
   }
 
   .level-row {
     align-items: flex-start;
     flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .level-card p {
+    font-size: 14px;
+  }
+
+  .mini-area-switch {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .mini-area-button {
+    font-size: 13px;
+    padding: 8px;
   }
 }
 
 @media (max-width: 768px) {
   .scene {
-    min-height: 400px;
-    padding: 20px;
+    min-height: 0;
+    padding: 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-container {
+    --board-width: 100%;
+    --board-min-height: 320px;
+    --board-max-height: 320px;
+    --layout-gap: 8px;
+    padding: 8px;
+    padding-bottom: 84px;
+  }
+
+  .main-content {
+    width: 100%;
+  }
+
+  .progress-badge {
+    left: 10px;
+    top: -12px;
+    font-size: 12px;
+    padding: 7px 10px;
+    max-width: calc(100% - 20px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topic-badge-wrap {
+    margin-top: -10px;
+    padding-left: 8px;
+  }
+
+  .topic-badge {
+    max-width: calc(100% - 8px);
+  }
+
+  .lesson-actions {
+    margin-top: 10px;
+  }
+
+  .lesson-print-button {
+    font-size: 13px;
+    padding: 8px 10px;
   }
 }

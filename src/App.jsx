@@ -38,13 +38,19 @@ const LEARNING_AREAS = [
     label: 'Quiz interattivo',
     icon: '🧪',
     description: 'Ti faccio domande progressive e poi ti valuto.'
+  },
+  {
+    id: 'photo-quiz',
+    label: 'Interrogazione da foto',
+    icon: '📸',
+    description: 'Carichi pagine o appunti e ti interrogo su quelli.'
   }
 ]
 
 function App() {
   const [onboardingStep, setOnboardingStep] = useState('name') // name | class | area | subject
   const [isStudioReady, setIsStudioReady] = useState(false)
-  const [interactionPhase, setInteractionPhase] = useState('chat') // chat | askTopic | quiz | finished
+  const [interactionPhase, setInteractionPhase] = useState('chat') // chat | askTopic | photoUpload | quiz | finished
   const [selectedArea, setSelectedArea] = useState('study')
 
   const [nameInput, setNameInput] = useState('')
@@ -67,6 +73,7 @@ function App() {
   const [isVisualLoading, setIsVisualLoading] = useState(false)
   const [lessonEntries, setLessonEntries] = useState([])
   const [lessonImages, setLessonImages] = useState([])
+  const [studySourceImages, setStudySourceImages] = useState([])
   const [isPrinting, setIsPrinting] = useState(false)
   const timeoutRef = useRef(null)
   const latestVisualRequestRef = useRef(0)
@@ -87,6 +94,7 @@ function App() {
 
   const getBadgeLabel = () => {
     if (interactionPhase === 'askTopic') return 'Pronti al quiz · Scegli argomento'
+    if (interactionPhase === 'photoUpload') return 'Interrogazione da foto · Carica le pagine'
     if (interactionPhase === 'quiz') return `Quiz in corso · Domanda ${questionIndex + 1} di 5`
     if (interactionPhase === 'finished') return 'Quiz completato'
     return `${getAreaLabel()} · ${profile.subject || 'Materia in corso'}`
@@ -100,6 +108,29 @@ function App() {
     return images
       .map((item) => (typeof item === 'string' ? item.trim() : ''))
       .filter(Boolean)
+  }
+
+  const normalizePhotoPayload = (photos) => {
+    if (!Array.isArray(photos)) return []
+
+    return photos
+      .map((item) => (typeof item === 'string' ? item.trim() : ''))
+      .filter((item) => item.startsWith('data:image/'))
+      .slice(0, 6)
+  }
+
+  const mergePhotoSources = (currentPhotos = [], incomingPhotos = []) => {
+    const known = new Set(currentPhotos)
+    const merged = [...currentPhotos]
+
+    incomingPhotos.forEach((item) => {
+      if (!known.has(item)) {
+        known.add(item)
+        merged.push(item)
+      }
+    })
+
+    return merged.slice(-6)
   }
 
   const addLessonEntry = (speaker, message) => {
@@ -489,6 +520,10 @@ function App() {
     const name = userProfile.studentName || 'campione'
     const subject = userProfile.subject || 'la materia scelta'
 
+    if (areaId === 'photo-quiz') {
+      return `Perfetto ${name}! Modalita interrogazione da foto attiva su ${subject}. Carica le pagine del libro o quaderno con il pulsante 📷, poi scrivi "inizia".`
+    }
+
     if (areaId === 'quiz') {
       return `Perfetto ${name}! Modalita quiz interattivo attiva su ${subject}. Dimmi l'argomento e iniziamo con 5 domande.`
     }
@@ -507,10 +542,13 @@ function App() {
     setBoardImages([])
     setLessonEntries([])
     setLessonImages([])
+    setStudySourceImages([])
     resetQuizState()
 
     if (areaId === 'quiz') {
       setInteractionPhase('askTopic')
+    } else if (areaId === 'photo-quiz') {
+      setInteractionPhase('photoUpload')
     } else {
       setInteractionPhase('chat')
     }
@@ -530,6 +568,31 @@ function App() {
     setAnswers([])
     setInteractionPhase('quiz')
     setSpeakingMessage(`Perfetto, iniziamo!\n\nDomanda 1/5:\n${questions[0]}`)
+  }
+
+  const startPhotoQuizFromImages = async ({ classLevel, subject, topicHint, images }) => {
+    const quizData = await postJson('/api/generate-photo-quiz', {
+      classLevel,
+      subject,
+      topicHint,
+      images
+    })
+
+    const questions = Array.isArray(quizData.questions) ? quizData.questions.slice(0, 5) : []
+    if (questions.length < 5) {
+      throw new Error('Non sono riuscito a creare 5 domande dalle immagini. Riprova con foto piu nitide.')
+    }
+
+    const nextTopic = (quizData.detectedTopic || topicHint || profile.topic || '').trim()
+    if (nextTopic) {
+      setProfile((prev) => ({ ...prev, topic: nextTopic }))
+    }
+
+    setQuizQuestions(questions)
+    setQuestionIndex(0)
+    setAnswers([])
+    setInteractionPhase('quiz')
+    setSpeakingMessage(`Perfetto, iniziamo con le tue pagine!\n\nDomanda 1/5:\n${questions[0]}`)
   }
 
   const evaluateQuiz = async (qa, classLevel, subject, topic) => {
@@ -582,6 +645,40 @@ function App() {
 
     setInteractionPhase('finished')
     setSpeakingMessage(lines.join('\n'), 'speaking', { images: result.imagePreviews || [] })
+  }
+
+  const evaluatePhotoQuiz = async (qa, classLevel, subject, topic, images) => {
+    const result = await postJson('/api/evaluate-photo-quiz', {
+      classLevel,
+      subject,
+      topic,
+      qa,
+      images
+    })
+
+    const lines = []
+    lines.push(`Hai completato l'interrogazione da foto su "${topic || 'argomento dalle tue pagine'}".`)
+    lines.push(`Voto finale: ${result.grade || 'Sufficiente'}`)
+    if (typeof result.evaluatedCount === 'number' && typeof result.skippedCount === 'number') {
+      lines.push(`Domande valutate: ${result.evaluatedCount} · Non valutate: ${result.skippedCount}`)
+    }
+    lines.push('')
+
+    ;(Array.isArray(result.results) ? result.results : []).forEach((item, idx) => {
+      const status = item.isSkipped ? 'Non valutata' : (item.isCorrect ? 'Corretta' : 'Da migliorare')
+      lines.push(`Domanda ${idx + 1}: ${status}`)
+      lines.push(`- ${item.feedback}`)
+      lines.push('')
+    })
+
+    if (result.summary) {
+      lines.push(`Sintesi: ${result.summary}`)
+      lines.push('')
+    }
+
+    lines.push('Vuoi una nuova interrogazione sulle stesse pagine o vuoi caricare nuove foto?')
+    setInteractionPhase('finished')
+    setSpeakingMessage(lines.join('\n'), 'speaking')
   }
 
   const handleNameSubmit = (event) => {
@@ -649,10 +746,22 @@ function App() {
     setOnboardingStep('subject')
   }
 
-  const sendMessage = async (userInput) => {
-    if (!userInput.trim()) return
+  const sendMessage = async (payload) => {
+    const userInput = typeof payload === 'string' ? payload : String(payload?.text || '')
+    const incomingPhotos = normalizePhotoPayload(payload?.photos)
+    const textInput = userInput.trim()
 
-    addLessonEntry('Studente', userInput)
+    if (!textInput && !incomingPhotos.length) return
+
+    const effectivePhotos = mergePhotoSources(studySourceImages, incomingPhotos)
+    if (incomingPhotos.length) {
+      setStudySourceImages(effectivePhotos)
+      addLessonEntry('Studente', `[Ha caricato ${incomingPhotos.length} foto di studio]`)
+    }
+
+    if (textInput) {
+      addLessonEntry('Studente', textInput)
+    }
 
     setIsThinking(true)
     setBotAction('thinking')
@@ -660,14 +769,32 @@ function App() {
 
     try {
       if (interactionPhase === 'askTopic') {
-        const topic = await extractValue('topic', userInput)
+        const topic = await extractValue('topic', textInput)
         const subject = await inferSubjectFromTopic(topic, profile.subject)
         const updatedProfile = { ...profile, subject, topic }
         setProfile(updatedProfile)
         await startQuiz(updatedProfile.classLevel, updatedProfile.subject, topic)
+      } else if (interactionPhase === 'photoUpload') {
+        if (!effectivePhotos.length) {
+          setSpeakingMessage('Per iniziare devo vedere almeno una foto. Premi il pulsante 📷 e carica una pagina ben leggibile.', 'confused')
+        } else {
+          const topicHint = textInput || profile.topic || ''
+          await startPhotoQuizFromImages({
+            classLevel: profile.classLevel,
+            subject: profile.subject,
+            topicHint,
+            images: effectivePhotos
+          })
+        }
       } else if (interactionPhase === 'quiz') {
+        if (!textInput) {
+          setSpeakingMessage('Scrivi una risposta testuale alla domanda, poi invia.')
+          setIsThinking(false)
+          return
+        }
+
         const currentQuestion = quizQuestions[questionIndex]
-        const nextAnswers = [...answers, { question: currentQuestion, answer: userInput }]
+        const nextAnswers = [...answers, { question: currentQuestion, answer: textInput }]
         setAnswers(nextAnswers)
 
         if (questionIndex < 4) {
@@ -675,26 +802,51 @@ function App() {
           setQuestionIndex(nextIndex)
           setSpeakingMessage(`Domanda ${nextIndex + 1}/5:\n${quizQuestions[nextIndex]}`)
         } else {
-          await evaluateQuiz(nextAnswers, profile.classLevel, profile.subject, profile.topic)
+          if (selectedArea === 'photo-quiz') {
+            await evaluatePhotoQuiz(nextAnswers, profile.classLevel, profile.subject, profile.topic, effectivePhotos)
+          } else {
+            await evaluateQuiz(nextAnswers, profile.classLevel, profile.subject, profile.topic)
+          }
         }
       } else if (interactionPhase === 'finished') {
-        const normalized = userInput.toLowerCase()
+        const normalized = textInput.toLowerCase()
         const wantsSame = /(stesso|stessa|altre|ancora|continua|si|sì)/.test(normalized)
-        const wantsChange = /(cambia|nuovo|nuova|altro argomento|cambiare)/.test(normalized)
+        const wantsChange = /(cambia|nuovo|nuova|altro argomento|cambiare|nuove foto|altre foto)/.test(normalized)
 
         if (wantsSame) {
-          await startQuiz(profile.classLevel, profile.subject, profile.topic)
+          if (selectedArea === 'photo-quiz') {
+            if (!effectivePhotos.length) {
+              setInteractionPhase('photoUpload')
+              setSpeakingMessage('Carica di nuovo le pagine con il pulsante 📷 e poi scrivi "inizia".')
+            } else {
+              await startPhotoQuizFromImages({
+                classLevel: profile.classLevel,
+                subject: profile.subject,
+                topicHint: profile.topic,
+                images: effectivePhotos
+              })
+            }
+          } else {
+            await startQuiz(profile.classLevel, profile.subject, profile.topic)
+          }
         } else if (wantsChange) {
-          setInteractionPhase('askTopic')
+          setInteractionPhase(selectedArea === 'photo-quiz' ? 'photoUpload' : 'askTopic')
           resetQuizState()
           setProfile((prev) => ({ ...prev, topic: '' }))
-          setSpeakingMessage('Va bene, cambiamo argomento. Su cosa vuoi essere interrogato adesso?')
+          if (selectedArea === 'photo-quiz') {
+            setStudySourceImages([])
+            setSpeakingMessage('Va bene, carica nuove foto con il pulsante 📷 e poi scrivi "inizia".')
+          } else {
+            setSpeakingMessage('Va bene, cambiamo argomento. Su cosa vuoi essere interrogato adesso?')
+          }
         } else {
-          setSpeakingMessage('Dimmi "stesso argomento" se vuoi altre domande, oppure "cambiare argomento".')
+          setSpeakingMessage(selectedArea === 'photo-quiz'
+            ? 'Dimmi "stesse pagine" per continuare oppure "nuove foto" per cambiare materiale.'
+            : 'Dimmi "stesso argomento" se vuoi altre domande, oppure "cambiare argomento".')
         }
       } else {
         // Aggiorna il badge argomento in modalita studio/ripasso senza bloccare la risposta chat.
-        const quickTopic = userInput
+        const quickTopic = textInput
           .trim()
           .split(/[.!?\n]/)[0]
           .slice(0, 90)
@@ -703,7 +855,7 @@ function App() {
           setProfile((prev) => ({ ...prev, topic: quickTopic }))
         }
 
-        extractValue('topic', userInput)
+        extractValue('topic', textInput)
           .then((topicValue) => {
             const cleanedTopic = (topicValue || '').trim()
             if (cleanedTopic) {
@@ -715,7 +867,7 @@ function App() {
           })
 
         const data = await postJson('/api/chat', {
-          message: userInput,
+          message: textInput,
           conversationHistory: conversationHistory.slice(-8),
           area: selectedArea,
           classLevel: profile.classLevel,
@@ -725,13 +877,13 @@ function App() {
 
         const reply = (data.reply || 'Prova a riformulare la domanda in modo piu preciso.').trim()
         setConversationHistory((prev) => {
-          const next = [...prev, { role: 'user', content: userInput }, { role: 'assistant', content: reply }]
+          const next = [...prev, { role: 'user', content: textInput }, { role: 'assistant', content: reply }]
           return next.slice(-12)
         })
         setSpeakingMessage(reply)
 
         requestVisualsAsync({
-          message: userInput,
+          message: textInput,
           reply,
           visualPlan: {
             imagePrompt: data.imagePrompt,
@@ -801,7 +953,7 @@ function App() {
       return (
         <section className="onboarding-card">
           <h2>Scegli l'area di lavoro</h2>
-          <p>Seleziona una delle tre modalita per continuare.</p>
+          <p>Seleziona una delle modalita per continuare.</p>
           <div className="area-grid" role="list" aria-label="Aree disponibili">
             {LEARNING_AREAS.map((area) => (
               <button
@@ -877,7 +1029,11 @@ function App() {
                   </div>
                 </div>
 
-                <InputArea onSendMessage={sendMessage} isLoading={isThinking} />
+                <InputArea
+                  onSendMessage={sendMessage}
+                  isLoading={isThinking}
+                  allowPhotoUpload={selectedArea === 'photo-quiz'}
+                />
               </div>
 
               <div className="side-column">
@@ -909,6 +1065,11 @@ function App() {
                   <div className="level-row area-row">
                     <p><strong>Area:</strong> {getAreaLabel()}</p>
                   </div>
+                  {selectedArea === 'photo-quiz' && (
+                    <div className="level-row area-row">
+                      <p><strong>Pagine caricate:</strong> {studySourceImages.length}</p>
+                    </div>
+                  )}
 
                   <div className="mini-area-switch" role="group" aria-label="Cambia area">
                     {LEARNING_AREAS.map((area) => (

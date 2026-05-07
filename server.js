@@ -42,6 +42,7 @@ const NON_EVALUABLE_PATTERNS = [
 
 const URL_REGEX = /https?:\/\/[^\s)\]}>,]+/gi
 const IMAGE_EXT_REGEX = /\.(png|jpg|jpeg|gif|webp|svg|bmp|avif)(?:\?.*)?$/i
+const IMAGE_DATA_URL_REGEX = /^data:image\/[a-zA-Z0-9.+-]+;base64,/i
 
 const truncateForLog = (value, maxChars = OPENAI_IO_LOG_MAX_CHARS) => {
   const text = typeof value === 'string' ? value : JSON.stringify(value)
@@ -412,6 +413,29 @@ const parseJsonFromText = (text, fallback = {}) => {
   }
 }
 
+const normalizeVisionImages = (images = [], max = 6) => {
+  if (!Array.isArray(images)) return []
+
+  return [...new Set(
+    images
+      .map((item) => (typeof item === 'string' ? item.trim() : ''))
+      .filter((item) => IMAGE_DATA_URL_REGEX.test(item))
+  )].slice(0, max)
+}
+
+const buildVisionUserContent = (textPrompt = '', images = []) => {
+  const content = [{ type: 'text', text: textPrompt }]
+
+  images.forEach((url) => {
+    content.push({
+      type: 'image_url',
+      image_url: { url }
+    })
+  })
+
+  return content
+}
+
 // Chat endpoint
 app.post('/api/chat', async (req, res) => {
   try {
@@ -419,11 +443,12 @@ app.post('/api/chat', async (req, res) => {
 
     if (!ensureApiKey(res)) return
 
-    const safeArea = ['study', 'review', 'quiz'].includes(area) ? area : 'study'
+    const safeArea = ['study', 'review', 'quiz', 'photo-quiz'].includes(area) ? area : 'study'
     const areaPromptMap = {
       study: 'Modalita STUDIAMO INSIEME: spiega in modo chiaro e guidato.',
       review: 'Modalita RIPASSO: sintetizza, evidenzia parole chiave e struttura la spiegazione in punti.',
-      quiz: 'Modalita QUIZ: incoraggia e guida senza svelare subito la soluzione completa.'
+      quiz: 'Modalita QUIZ: incoraggia e guida senza svelare subito la soluzione completa.',
+      'photo-quiz': 'Modalita INTERROGAZIONE DA FOTO: usa spiegazioni sintetiche e orientate al materiale visuale caricato.'
     }
 
     const messages = [
@@ -498,7 +523,7 @@ app.post('/api/generate-visuals', async (req, res) => {
       schemaPoints = []
     } = req.body
 
-    const safeArea = ['study', 'review', 'quiz'].includes(area) ? area : 'study'
+    const safeArea = ['study', 'review', 'quiz', 'photo-quiz'].includes(area) ? area : 'study'
     if (!(safeArea === 'study' || safeArea === 'review')) {
       return res.json({ imagePreviews: [] })
     }
@@ -538,6 +563,145 @@ app.post('/api/generate-visuals', async (req, res) => {
   } catch (error) {
     console.error('Errore generate-visuals:', error)
     res.status(500).json({ error: 'Errore durante la generazione visuale' })
+  }
+})
+
+app.post('/api/generate-photo-quiz', async (req, res) => {
+  try {
+    if (!ensureApiKey(res)) return
+
+    const { classLevel = '', subject = '', topicHint = '', images = [] } = req.body
+    const safeImages = normalizeVisionImages(images, 6)
+
+    if (!safeImages.length) {
+      return res.status(400).json({ error: 'Serve almeno una foto di studio per creare l\'interrogazione.' })
+    }
+
+    const prompt = `Osserva attentamente le immagini allegate (pagine di libro o quaderno) e prepara un mini quiz didattico in italiano.
+Contesto studente: classe=${classLevel || 'non specificata'}, materia=${subject || 'non specificata'}, suggerimento argomento=${topicHint || 'non fornito'}.
+
+Regole:
+- Crea 5 domande progressive e adatte all'eta.
+- Le domande devono basarsi solo su contenuti realmente presenti nelle immagini.
+- Evita domande fuori contesto o troppo generiche.
+- Se il testo nelle immagini e poco leggibile, formula domande prudenti e semplici.
+
+Rispondi SOLO in JSON valido con questo formato:
+{"detectedTopic":"...","questions":["...","...","...","...","..."]}`
+
+    const output = await callOpenAI([
+      {
+        role: 'system',
+        content: 'Sei un insegnante che crea interrogazioni da materiale fotografato. Rispondi solo in JSON valido, senza testo extra.'
+      },
+      {
+        role: 'user',
+        content: buildVisionUserContent(prompt, safeImages)
+      }
+    ], { temperature: 0.3, maxTokens: 900 })
+
+    const parsed = parseJsonFromText(output, { detectedTopic: '', questions: [] })
+    const questions = Array.isArray(parsed.questions)
+      ? parsed.questions.map((item) => String(item || '').trim()).filter(Boolean).slice(0, 5)
+      : []
+
+    if (questions.length < 5) {
+      return res.status(500).json({ error: 'Non sono riuscito a generare 5 domande valide dalle foto.' })
+    }
+
+    res.json({
+      detectedTopic: compactWords(parsed.detectedTopic || topicHint || '').trim(),
+      questions,
+      usedImagesCount: safeImages.length
+    })
+  } catch (error) {
+    console.error('Errore generate-photo-quiz:', error)
+    res.status(500).json({ error: 'Errore durante la generazione del quiz da foto' })
+  }
+})
+
+app.post('/api/evaluate-photo-quiz', async (req, res) => {
+  try {
+    if (!ensureApiKey(res)) return
+
+    const { classLevel = '', subject = '', topic = '', qa = [], images = [] } = req.body
+    const safeImages = normalizeVisionImages(images, 6)
+    const qaList = Array.isArray(qa) ? qa.slice(0, 5) : []
+
+    if (!safeImages.length) {
+      return res.status(400).json({ error: 'Per valutare il quiz servono le foto di riferimento.' })
+    }
+
+    if (!qaList.length) {
+      return res.status(400).json({ error: 'Non ci sono risposte da valutare.' })
+    }
+
+    const prompt = `Valuta le risposte di uno studente basandoti sulle immagini allegate (fonte primaria), senza inventare contenuti.
+Contesto: classe=${classLevel || 'non specificata'}, materia=${subject || 'non specificata'}, argomento=${topic || 'non specificato'}.
+
+Domande e risposte studente:
+${JSON.stringify(qaList, null, 2)}
+
+Regole:
+1) Se la risposta contiene "non lo so", "non l'abbiamo fatto", "non studiato" o equivalenti, imposta isSkipped=true.
+2) Le risposte isSkipped non abbassano il voto finale.
+3) Usa feedback breve, chiaro e incoraggiante.
+4) Non citare URL.
+
+Restituisci SOLO JSON valido nel formato:
+{
+  "grade":"Insufficiente|Sufficiente|Discreto|Buono|Distinto|Ottimo",
+  "results":[
+    {"question":"...","answer":"...","isCorrect":true/false,"isSkipped":true/false,"feedback":"..."}
+  ],
+  "summary":"sintesi finale 4-6 frasi"
+}`
+
+    const output = await callOpenAI([
+      {
+        role: 'system',
+        content: 'Sei un docente accurato. Valuti solo in base al materiale fornito e rispondi esclusivamente in JSON valido.'
+      },
+      {
+        role: 'user',
+        content: buildVisionUserContent(prompt, safeImages)
+      }
+    ], { temperature: 0.2, maxTokens: 1300 })
+
+    const parsed = parseJsonFromText(output, { grade: 'Sufficiente', results: [], summary: '' })
+    const sourceResults = Array.isArray(parsed.results) ? parsed.results : []
+
+    const results = qaList.map((entry, idx) => {
+      const item = sourceResults[idx] || {}
+      const answer = item.answer || entry?.answer || ''
+      const skippedByText = isNonEvaluableAnswer(answer)
+      const isSkipped = Boolean(item.isSkipped) || skippedByText
+
+      return {
+        question: item.question || entry?.question || `Domanda ${idx + 1}`,
+        answer,
+        isCorrect: isSkipped ? false : Boolean(item.isCorrect),
+        isSkipped,
+        feedback: item.feedback || (isSkipped
+          ? 'Questa risposta non e stata conteggiata nel voto perche non era stata ancora affrontata.'
+          : 'Risposta valutata.')
+      }
+    })
+
+    const safeGrade = computeGradeFromResults(results)
+    const skippedCount = results.filter((item) => item.isSkipped).length
+    const evaluatedCount = results.length - skippedCount
+
+    res.json({
+      grade: safeGrade,
+      results,
+      summary: stripUrlsFromText(parsed.summary || ''),
+      skippedCount,
+      evaluatedCount
+    })
+  } catch (error) {
+    console.error('Errore evaluate-photo-quiz:', error)
+    res.status(500).json({ error: 'Errore durante la valutazione del quiz da foto' })
   }
 })
 

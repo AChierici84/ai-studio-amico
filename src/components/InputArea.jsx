@@ -2,11 +2,21 @@ import React, { useState, useRef, useEffect } from 'react'
 import './InputArea.css'
 import sendIcon from '../assets/send-icon.svg'
 
-function InputArea({ onSendMessage, isLoading }) {
+const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result || ''))
+  reader.onerror = () => reject(new Error('Impossibile leggere il file selezionato'))
+  reader.readAsDataURL(file)
+})
+
+function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
   const [input, setInput] = useState('')
   const [isListening, setIsListening] = useState(false)
+  const [selectedPhotos, setSelectedPhotos] = useState([])
   const recognitionRef = useRef(null)
   const listeningTimeoutRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const cameraInputRef = useRef(null)
 
   // Inizializza Web Speech API
   useEffect(() => {
@@ -58,10 +68,57 @@ function InputArea({ onSendMessage, isLoading }) {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (input.trim() && !isLoading) {
-      onSendMessage(input)
+    const text = input.trim()
+    const hasPhotos = selectedPhotos.length > 0
+
+    if ((text || hasPhotos) && !isLoading) {
+      onSendMessage({
+        text,
+        photos: selectedPhotos.map((item) => item.dataUrl)
+      })
       setInput('')
+      setSelectedPhotos([])
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+
+      if (cameraInputRef.current) {
+        cameraInputRef.current.value = ''
+      }
     }
+  }
+
+  const handlePhotoSelect = async (event) => {
+    const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith('image/'))
+    if (!files.length) return
+
+    try {
+      const nextPhotos = await Promise.all(files.slice(0, 4).map(async (file) => ({
+        name: file.name,
+        dataUrl: await fileToDataUrl(file)
+      })))
+
+      setSelectedPhotos((prev) => {
+        const known = new Set(prev.map((item) => item.dataUrl))
+        const merged = [...prev]
+
+        nextPhotos.forEach((item) => {
+          if (!known.has(item.dataUrl)) {
+            known.add(item.dataUrl)
+            merged.push(item)
+          }
+        })
+
+        return merged.slice(-6)
+      })
+    } catch (error) {
+      console.error('Errore selezione foto:', error)
+    }
+  }
+
+  const removePhoto = (dataUrl) => {
+    setSelectedPhotos((prev) => prev.filter((item) => item.dataUrl !== dataUrl))
   }
 
   const handleMicClick = () => {
@@ -93,25 +150,86 @@ function InputArea({ onSendMessage, isLoading }) {
           rows={3}
           disabled={isLoading}
         />
-        
-        <button
-          type="button"
-          onClick={handleMicClick}
-          className={`mic-button ${isListening ? 'listening' : ''}`}
-          disabled={isLoading}
-          title={isListening ? 'In ascolto... Clicca per fermare' : 'Clicca per usare il microfono'}
-        >
-          <span className="mic-icon">🎤</span>
-        </button>
 
-        <button
-          type="submit"
-          className="send-button"
-          disabled={isLoading || !input.trim()}
-        >
-          {isLoading ? '⏳' : <img src={sendIcon} alt="Invia" className="send-icon-img" />}
-        </button>
+        <div className="input-actions">
+          {allowPhotoUpload && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="photo-input"
+                onChange={handlePhotoSelect}
+                disabled={isLoading}
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="photo-input"
+                onChange={handlePhotoSelect}
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                className="photo-button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isLoading}
+                title="Aggiungi foto di pagine o appunti"
+              >
+                🖼️
+              </button>
+              <button
+                type="button"
+                className="camera-button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={isLoading}
+                title="Scatta una foto"
+              >
+                📸
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={handleMicClick}
+            className={`mic-button ${isListening ? 'listening' : ''}`}
+            disabled={isLoading}
+            title={isListening ? 'In ascolto... Clicca per fermare' : 'Clicca per usare il microfono'}
+          >
+            <span className="mic-icon">🎤</span>
+          </button>
+
+          <button
+            type="submit"
+            className="send-button"
+            disabled={isLoading || (!input.trim() && !selectedPhotos.length)}
+          >
+            {isLoading ? '⏳' : <img src={sendIcon} alt="Invia" className="send-icon-img" />}
+          </button>
+        </div>
       </form>
+
+      {allowPhotoUpload && selectedPhotos.length > 0 && (
+        <div className="photo-preview-wrap">
+          {selectedPhotos.map((photo, idx) => (
+            <div className="photo-preview" key={`${photo.dataUrl.slice(0, 24)}-${idx}`}>
+              <img src={photo.dataUrl} alt={photo.name || `Foto ${idx + 1}`} />
+              <button
+                type="button"
+                className="photo-remove"
+                onClick={() => removePhoto(photo.dataUrl)}
+                aria-label={`Rimuovi foto ${idx + 1}`}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {isListening && (
         <div className="listening-indicator">
