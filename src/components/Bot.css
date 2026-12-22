@@ -562,3 +562,70 @@
   animation-duration: calc(2s * 0.75);
 }
 
+/* ── M5: BREATHING AROUSAL (Emotion-based breathing intensity) ── */
+
+/* BotBreathing component with breathing-low class (calm breathing) */
+.bot-breathing.breathing-low {
+  animation: breathing-arousal-low 3s ease-in-out infinite;
+}
+
+@keyframes breathing-arousal-low {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.02) translateY(-2px); }
+}
+
+/* BotBreathing component with breathing-medium class (normal breathing) */
+.bot-breathing.breathing-medium {
+  animation: breathing-arousal-medium 2.5s ease-in-out infinite;
+}
+
+@keyframes breathing-arousal-medium {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.05) translateY(-4px); }
+}
+
+/* BotBreathing component with breathing-high class (energetic breathing) */
+.bot-breathing.breathing-high {
+  animation: breathing-arousal-high 2s ease-in-out infinite;
+}
+
+@keyframes breathing-arousal-high {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.08) translateY(-6px); }
+}
+
+/* Breathing intensity with emotion context (M5) */
+
+/* Sad emotion: very slow, shallow breathing */
+.bot.emotion-sad .bot-breathing {
+  animation: breathing-sad 4s ease-in-out infinite;
+}
+
+@keyframes breathing-sad {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.01) translateY(-1px); }
+}
+
+/* Angry/Happy with high confidence: fast, energetic breathing */
+.bot.emotion-angry .bot-breathing.breathing-high,
+.bot.emotion-happy .bot-breathing.breathing-high {
+  animation: breathing-energetic 1.5s ease-in-out infinite;
+}
+
+@keyframes breathing-energetic {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.12) translateY(-8px); }
+}
+
+/* Confused emotion: uncertain, irregular breathing */
+.bot.emotion-confused .bot-breathing {
+  animation: breathing-confused 3s ease-in-out infinite;
+}
+
+@keyframes breathing-confused {
+  0%      { transform: scale(1) translateY(0); }
+  30%     { transform: scale(1.04) translateY(-3px); }
+  60%     { transform: scale(1.02) translateY(-2px); }
+  100%    { transform: scale(1) translateY(0); }
+}
+

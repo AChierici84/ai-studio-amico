@@ -11,9 +11,11 @@ import { useState, useEffect } from 'react'
 import { animationController } from '../services/animation/AnimationController'
 import { speechService } from '../services/speech/SpeechService'
 import { GestureMapper } from '../services/emotion/GestureMapper'
+import { BreathingIntensity } from '../services/breathing/BreathingIntensity'
 
 export function useBotAnimation() {
   const [state, setState] = useState(() => animationController.getState())
+  const [breathingIntensity, setBreathingIntensity] = useState('medium') // M5
   const gestureMapper = new GestureMapper()
 
   useEffect(() => {
@@ -47,6 +49,13 @@ export function useBotAnimation() {
     // Subscribe a cambiamenti dell'AnimationController
     const unsubscribe = animationController.subscribe((newState) => {
       setState(newState)
+      
+      // M5: Ricalcola breathing intensity quando cambiano emotion o confidence
+      const newBreathingIntensity = BreathingIntensity.getIntensity(
+        newState.emotion,
+        newState.emotionConfidence
+      )
+      setBreathingIntensity(newBreathingIntensity)
     })
 
     return () => {
@@ -66,6 +75,7 @@ export function useBotAnimation() {
     emotion: state.emotion,
     emotionIntensity: state.emotionIntensity,
     emotionConfidence: state.emotionConfidence,
+    breathingIntensity: breathingIntensity,  // M5 NEW
 
     // Helper methods
     setAction: (action) => animationController.setAction(action),

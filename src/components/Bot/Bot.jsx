@@ -24,7 +24,8 @@ function Bot({ action = 'idle' }) {
     viseme,
     emotion,
     emotionIntensity,
-    emotionConfidence
+    emotionConfidence,
+    breathingIntensity  // M5 NEW
   } = useBotAnimation()
 
   const movementLoopRef = useRef(null)
@@ -87,8 +88,8 @@ function Bot({ action = 'idle' }) {
           <BotFace viseme={viseme} expression={state.expression} gesture={state.gesture} />
         </div>
 
-        {/* Respiro naturale in idle */}
-        {!isSpeaking && <BotBreathing isActive={true} intensity="low" />}
+        {/* Respiro naturale in idle con intensità basata su emozione (M5) */}
+        {!isSpeaking && <BotBreathing isActive={true} intensity={breathingIntensity} />}
 
         {/* Bolle parlanti */}
         {state.action === 'speaking' && (
