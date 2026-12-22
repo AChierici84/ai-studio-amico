@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Bot from './components/Bot/Bot'
+import { Bot3D } from './components/Bot3D/Bot3D' // M8: 3D bot component
+import { useBotRenderer } from './hooks/useBotRenderer' // M8: Renderer selection
 import Whiteboard from './components/Whiteboard'
 import InputArea from './components/InputArea'
 import TTSStatus from './components/TTSStatus' // M7: TTS status display
@@ -53,6 +55,9 @@ const LEARNING_AREAS = [
 function App() {
   // M7: Configura Google Cloud TTS dal .env
   useCloudTTS()
+
+  // M8: Seleziona renderer (2D o 3D)
+  const { is3D, isSupported } = useBotRenderer()
 
   const [onboardingStep, setOnboardingStep] = useState('name') // name | class | area | subject
   const [isStudioReady, setIsStudioReady] = useState(false)
@@ -993,7 +998,7 @@ function App() {
                 </aside>
 
                 <div className="side-bot-wrap">
-                  <Bot action={botAction} />
+                  {is3D && isSupported ? <Bot3D /> : <Bot action={botAction} />}
                 </div>
               </div>
             </div>
