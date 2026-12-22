@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import Bot from './components/Bot/Bot'
 import Whiteboard from './components/Whiteboard'
 import InputArea from './components/InputArea'
+import TTSStatus from './components/TTSStatus' // M7: TTS status display
 import { speechService } from './services/speech/SpeechService'
+import { useCloudTTS } from './hooks/useCloudTTS' // M7: Cloud TTS configuration
 import './App.css'
 
 const CLASS_OPTIONS = [
@@ -49,6 +51,9 @@ const LEARNING_AREAS = [
 ]
 
 function App() {
+  // M7: Configura Google Cloud TTS dal .env
+  useCloudTTS()
+
   const [onboardingStep, setOnboardingStep] = useState('name') // name | class | area | subject
   const [isStudioReady, setIsStudioReady] = useState(false)
   const [interactionPhase, setInteractionPhase] = useState('chat') // chat | askTopic | photoUpload | quiz | finished
@@ -898,6 +903,7 @@ function App() {
 
   return (
     <div className="app-container">
+      <TTSStatus /> {/* M7: Visualizza stato TTS */}
       <div className="main-content">
         <div className="page-logo-wrap" aria-label="AI Studio Amico">
           <img src="/logo.png" alt="AI Studio Amico" className="page-logo" />

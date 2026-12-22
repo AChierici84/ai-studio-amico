@@ -1,0 +1,74 @@
+/**
+ * TTSStatus.css
+ * M7: Stili per il componente di status TTS
+ */
+
+.tts-status {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  font-size: 12px;
+  z-index: 1000;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.tts-status-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.tts-provider {
+  font-weight: 600;
+  color: #333;
+  font-size: 13px;
+}
+
+.tts-state {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: white;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.tts-cache-info {
+  color: #666;
+  font-size: 11px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.tts-cache-info small {
+  display: block;
+  color: #999;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .tts-status {
+    bottom: 10px;
+    right: 10px;
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+
+  .tts-provider {
+    font-size: 12px;
+  }
+
+  .tts-state {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+}
