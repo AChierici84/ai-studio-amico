@@ -27,7 +27,8 @@ function Bot({ action = 'idle' }) {
     emotionConfidence,
     breathingIntensity,  // M5
     mouthIntensity,  // M5 Phase 2
-    microExpressions  // M5 Phase 3 NEW
+    microExpressions,  // M5 Phase 3
+    gestures  // M6 NEW
   } = useBotAnimation()
 
   const movementLoopRef = useRef(null)
@@ -84,6 +85,9 @@ function Bot({ action = 'idle' }) {
 
         {/* Braccio destro */}
         <img src="/bot.png" alt="" className={`bot-arm-right ${state.gesture}`} />
+
+        {/* M6: Contenitore gesti per animazioni braccia e testa */}
+        <div className={`bot-gestures ${gestures.armGesture ? `gesture-${gestures.armGesture}` : ''} ${gestures.headNods > 0 ? `head-nod-${gestures.headNods}` : ''} ${Math.abs(gestures.headTilt) > 3 ? `head-tilt-${gestures.headTilt > 0 ? 'right' : 'left'}` : ''} ${gestures.bodyOpen > 0.7 ? 'body-open' : gestures.bodyOpen < 0.4 ? 'body-closed' : 'body-neutral'} ${gestures.handClap ? 'hand-clap' : ''}`} />
 
         {/* Volto animato con visemi */}
         <div className="bot-face-container">

@@ -798,4 +798,290 @@
 }
 
 
+/* ════════════════════════════════════════════════════════════════
+   M6: ENHANCED GESTURE SYSTEM
+   Braccia, testa, e posa del corpo basate su emozione + confidenza
+   ════════════════════════════════════════════════════════════════ */
+
+.bot-gestures {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ── ARM GESTURE ANIMATIONS ── */
+
+/* Wave: Braccio che saluta (happy, surprised) */
+.bot.gesture-wave .bot-arm-left,
+.bot-gestures.gesture-wave {
+  animation: arm-wave-left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.bot.gesture-wave .bot-arm-right,
+.bot-gestures.gesture-wave {
+  animation: arm-wave-right 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+@keyframes arm-wave-left {
+  0%   { transform: rotateZ(0deg) translateY(0); }
+  25%  { transform: rotateZ(-25deg) translateY(-8px); }
+  50%  { transform: rotateZ(0deg) translateY(0); }
+  100% { transform: rotateZ(0deg) translateY(0); }
+}
+
+@keyframes arm-wave-right {
+  0%   { transform: rotateZ(0deg) translateY(0); }
+  25%  { transform: rotateZ(25deg) translateY(-8px); }
+  50%  { transform: rotateZ(0deg) translateY(0); }
+  100% { transform: rotateZ(0deg) translateY(0); }
+}
+
+/* Point: Braccio che punta (angry, low confidence) */
+.bot.gesture-point .bot-arm-left,
+.bot-gestures.gesture-point {
+  animation: arm-point-left 0.4s ease-in-out infinite;
+}
+
+.bot.gesture-point .bot-arm-right,
+.bot-gestures.gesture-point {
+  animation: arm-point-right 0.4s ease-in-out infinite;
+}
+
+@keyframes arm-point-left {
+  0%   { transform: rotateZ(-10deg) translateX(-2px); }
+  50%  { transform: rotateZ(-45deg) translateX(-8px); }
+  100% { transform: rotateZ(-10deg) translateX(-2px); }
+}
+
+@keyframes arm-point-right {
+  0%   { transform: rotateZ(10deg) translateX(2px); }
+  50%  { transform: rotateZ(45deg) translateX(8px); }
+  100% { transform: rotateZ(10deg) translateX(2px); }
+}
+
+/* Embrace: Braccia aperte (happy + high confidence) */
+.bot.gesture-embrace .bot-arm-left,
+.bot-gestures.gesture-embrace {
+  animation: arm-embrace-left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.bot.gesture-embrace .bot-arm-right,
+.bot-gestures.gesture-embrace {
+  animation: arm-embrace-right 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+@keyframes arm-embrace-left {
+  0%   { transform: rotateZ(0deg) translateY(0) translateX(0); }
+  50%  { transform: rotateZ(-45deg) translateY(-15px) translateX(-10px); }
+  100% { transform: rotateZ(0deg) translateY(0) translateX(0); }
+}
+
+@keyframes arm-embrace-right {
+  0%   { transform: rotateZ(0deg) translateY(0) translateX(0); }
+  50%  { transform: rotateZ(45deg) translateY(-15px) translateX(10px); }
+  100% { transform: rotateZ(0deg) translateY(0) translateX(0); }
+}
+
+/* Shrug: Alzare spalle (confused) */
+.bot.gesture-shrug .bot-arm-left,
+.bot-gestures.gesture-shrug {
+  animation: arm-shrug-left 0.5s ease-in-out infinite;
+}
+
+.bot.gesture-shrug .bot-arm-right,
+.bot-gestures.gesture-shrug {
+  animation: arm-shrug-right 0.5s ease-in-out infinite;
+}
+
+@keyframes arm-shrug-left {
+  0%   { transform: translateY(0) rotateZ(-10deg); }
+  50%  { transform: translateY(-10px) rotateZ(-5deg); }
+  100% { transform: translateY(0) rotateZ(-10deg); }
+}
+
+@keyframes arm-shrug-right {
+  0%   { transform: translateY(0) rotateZ(10deg); }
+  50%  { transform: translateY(-10px) rotateZ(5deg); }
+  100% { transform: translateY(0) rotateZ(10deg); }
+}
+
+/* Shake: Scuotimento (angry + high confidence) */
+.bot.gesture-shake .bot-arm-left,
+.bot-gestures.gesture-shake {
+  animation: arm-shake-left 0.4s ease-in-out infinite;
+}
+
+.bot.gesture-shake .bot-arm-right,
+.bot-gestures.gesture-shake {
+  animation: arm-shake-right 0.4s ease-in-out infinite;
+}
+
+@keyframes arm-shake-left {
+  0%   { transform: rotateZ(-5deg) translateX(0); }
+  25%  { transform: rotateZ(-15deg) translateX(-6px); }
+  50%  { transform: rotateZ(-5deg) translateX(0); }
+  75%  { transform: rotateZ(5deg) translateX(4px); }
+  100% { transform: rotateZ(-5deg) translateX(0); }
+}
+
+@keyframes arm-shake-right {
+  0%   { transform: rotateZ(5deg) translateX(0); }
+  25%  { transform: rotateZ(15deg) translateX(6px); }
+  50%  { transform: rotateZ(5deg) translateX(0); }
+  75%  { transform: rotateZ(-5deg) translateX(-4px); }
+  100% { transform: rotateZ(5deg) translateX(0); }
+}
+
+/* ── HEAD ANIMATIONS ── */
+
+/* Head Nod: Annuire */
+.bot.head-nod-1 .bot-face-container,
+.bot-gestures.head-nod-1 {
+  animation: head-nod-single 0.3s ease-in-out forwards;
+}
+
+.bot.head-nod-2 .bot-face-container,
+.bot-gestures.head-nod-2 {
+  animation: head-nod-double 0.6s ease-in-out forwards;
+}
+
+.bot.head-nod-3 .bot-face-container,
+.bot-gestures.head-nod-3 {
+  animation: head-nod-triple 0.9s ease-in-out forwards;
+}
+
+@keyframes head-nod-single {
+  0%   { transform: translateX(-50%) rotateX(0deg); }
+  50%  { transform: translateX(-50%) rotateX(-8deg); }
+  100% { transform: translateX(-50%) rotateX(0deg); }
+}
+
+@keyframes head-nod-double {
+  0%   { transform: translateX(-50%) rotateX(0deg); }
+  25%  { transform: translateX(-50%) rotateX(-8deg); }
+  50%  { transform: translateX(-50%) rotateX(0deg); }
+  75%  { transform: translateX(-50%) rotateX(-8deg); }
+  100% { transform: translateX(-50%) rotateX(0deg); }
+}
+
+@keyframes head-nod-triple {
+  0%   { transform: translateX(-50%) rotateX(0deg); }
+  17%  { transform: translateX(-50%) rotateX(-8deg); }
+  33%  { transform: translateX(-50%) rotateX(0deg); }
+  50%  { transform: translateX(-50%) rotateX(-8deg); }
+  66%  { transform: translateX(-50%) rotateX(0deg); }
+  83%  { transform: translateX(-50%) rotateX(-8deg); }
+  100% { transform: translateX(-50%) rotateX(0deg); }
+}
+
+/* Head Tilt: Inclinazione (thinking/confused) */
+.bot.head-tilt-left .bot-face-container,
+.bot-gestures.head-tilt-left {
+  animation: head-tilt-left-anim 0.4s ease-out forwards;
+}
+
+.bot.head-tilt-right .bot-face-container,
+.bot-gestures.head-tilt-right {
+  animation: head-tilt-right-anim 0.4s ease-out forwards;
+}
+
+@keyframes head-tilt-left-anim {
+  0%   { transform: translateX(-50%) rotateZ(0deg); }
+  100% { transform: translateX(-50%) rotateZ(-12deg); }
+}
+
+@keyframes head-tilt-right-anim {
+  0%   { transform: translateX(-50%) rotateZ(0deg); }
+  100% { transform: translateX(-50%) rotateZ(12deg); }
+}
+
+/* ── BODY POSTURE ── */
+
+/* Body Open: Postura aperta (happy, friendly) */
+.bot.body-open .bot-arm-left,
+.bot-gestures.body-open .bot-arm-left {
+  opacity: 0.9;
+  transform-origin: center;
+}
+
+.bot.body-open .bot-arm-right,
+.bot-gestures.body-open .bot-arm-right {
+  opacity: 0.9;
+  transform-origin: center;
+}
+
+/* Body Closed: Postura chiusa (sad, defensive) */
+.bot.body-closed .bot-arm-left,
+.bot-gestures.body-closed .bot-arm-left {
+  opacity: 0.6;
+  transform: translateX(5px);
+}
+
+.bot.body-closed .bot-arm-right,
+.bot-gestures.body-closed .bot-arm-right {
+  opacity: 0.6;
+  transform: translateX(-5px);
+}
+
+/* Body Neutral: Postura neutra */
+.bot.body-neutral .bot-arm-left,
+.bot-gestures.body-neutral .bot-arm-left {
+  opacity: 0.75;
+  transform: translateX(0);
+}
+
+.bot.body-neutral .bot-arm-right,
+.bot-gestures.body-neutral .bot-arm-right {
+  opacity: 0.75;
+  transform: translateX(0);
+}
+
+/* ── HAND CLAP ── */
+.bot.hand-clap .bot-arm-left,
+.bot.hand-clap .bot-arm-right,
+.bot-gestures.hand-clap {
+  animation: hand-clap-anim 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+@keyframes hand-clap-anim {
+  0%   { transform: translateY(0) scaleX(1); }
+  50%  { transform: translateY(-8px) scaleX(0.95); }
+  100% { transform: translateY(0) scaleX(1); }
+}
+
+/* ── ARM SCALE MULTIPLIERS (Confidence-based) ── */
+.bot.arm-scale-0\.5 .bot-arm-left,
+.bot-gestures.arm-scale-0\.5 {
+  --arm-scale: 0.5;
+}
+
+.bot.arm-scale-0\.8 .bot-arm-left,
+.bot-gestures.arm-scale-0\.8 {
+  --arm-scale: 0.8;
+}
+
+.bot.arm-scale-1\.2 .bot-arm-left,
+.bot-gestures.arm-scale-1\.2 {
+  --arm-scale: 1.2;
+  animation-duration: calc(0.6s * 0.833); /* Più veloce con alta confidenza */
+}
+
+.bot.arm-scale-1\.1 .bot-arm-left,
+.bot-gestures.arm-scale-1\.1 {
+  --arm-scale: 1.1;
+  animation-duration: calc(0.6s * 0.909);
+}
+
+/* Enhance gestures visibility */
+.bot-gestures {
+  will-change: animation;
+}
+
+.bot-gestures * {
+  will-change: transform;
+}
+
+
+
 
