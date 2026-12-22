@@ -1,17 +1,26 @@
 /**
  * SpeechService.js
  * Servizio centralizzato di sintesi vocale con gestione del ciclo di vita.
- * Fornisce un'astrazione sopra BrowserSpeechAdapter.
+ * Fornisce un'astrazione sopra BrowserSpeechAdapter e CloudTTSAdapter (M7).
+ * 
+ * Supporta:
+ * - Browser Web Speech API (fallback)
+ * - Google Cloud Text-to-Speech
+ * - Azure Speech Services
+ * - Switching dinamico tra provider
  */
 
 import { BrowserSpeechAdapter } from './BrowserSpeechAdapter'
+import { CloudTTSAdapter } from './CloudTTSAdapter' // M7 NEW
 import { AudioAnalyzer } from '../audio/AudioAnalyzer'
 import { EmotionExtractor } from '../emotion/EmotionExtractor'
 
 class SpeechService {
   constructor() {
     this.adapter = null
+    this.cloudAdapter = null // M7 NEW
     this.isInitialized = false
+    this.useCloud = false // M7: Usa cloud TTS? (default: browser fallback)
     this.preferredVoice = null
     this.onStateChange = null
     this.onVisemeChange = null
@@ -23,16 +32,28 @@ class SpeechService {
 
   /**
    * Inizializza il servizio
+   * 
+   * @param {object} options
+   *   - onStateChange: callback per cambio stato
+   *   - onVisemeChange: callback per visemi
+   *   - onEmotionChange: callback per emozioni
+   *   - cloudConfig: config cloud TTS (M7) {provider, apiKey, region, voiceName}
    */
   initialize(options = {}) {
     if (this.isInitialized) return this.adapter
 
-    const { onStateChange = null, onVisemeChange = null, onEmotionChange = null } = options
+    const { 
+      onStateChange = null, 
+      onVisemeChange = null, 
+      onEmotionChange = null,
+      cloudConfig = null  // M7 NEW
+    } = options
 
     this.onStateChange = onStateChange
     this.onVisemeChange = onVisemeChange
     this.onEmotionChange = onEmotionChange
 
+    // Inizializza Browser adapter (sempre)
     this.adapter = new BrowserSpeechAdapter({
       onstart: (evt) => {
         this._setState('speaking')
@@ -52,12 +73,40 @@ class SpeechService {
       onresume: () => this._setState('speaking')
     })
 
+    // M7: Inizializza Cloud adapter se fornito
+    if (cloudConfig && cloudConfig.apiKey) {
+      this.cloudAdapter = new CloudTTSAdapter({
+        ...cloudConfig,
+        onstart: () => {
+          this._setState('speaking')
+          this.audioAnalyzer.start((viseme) => {
+            if (this.onVisemeChange) {
+              this.onVisemeChange(viseme)
+            }
+          })
+        },
+        onend: () => {
+          this._setState('idle')
+          this.audioAnalyzer.stop()
+        },
+        onerror: (error) => this._handleError(error),
+        onboundary: (evt) => this._handleBoundary(evt),
+        onpause: () => this._setState('paused'),
+        onresume: () => this._setState('speaking')
+      })
+      this.useCloud = true
+      console.log(`✅ Cloud TTS initialized: ${cloudConfig.provider}`)
+    }
+
     this.isInitialized = true
     return this.adapter
   }
 
   /**
    * Parla un testo con voice e rate preferiti + estrae emozione (M4: with confidence)
+   * 
+   * M7: Se cloud TTS è configurato, lo usa automaticamente
+   * Fallback a Browser Speech API se cloud non disponibile
    */
   speak(text, options = {}) {
     if (!this.isInitialized) {
@@ -79,20 +128,39 @@ class SpeechService {
     const volume = options.volume !== undefined ? options.volume : 1
     const lang = options.lang || 'it-IT'
 
-    this.adapter.speak(cleanText, {
-      voice,
-      rate,
-      pitch,
-      volume,
-      lang
-    })
+    // M7: Prova Cloud TTS prima
+    if (this.useCloud && this.cloudAdapter) {
+      this.cloudAdapter.speak(cleanText, {
+        voice,
+        rate,
+        pitch,
+        volume,
+        lang
+      }).catch((error) => {
+        console.warn('Cloud TTS failed, falling back to Browser Speech:', error)
+        this._fallbackToAdapter(cleanText, { voice, rate, pitch, volume, lang })
+      })
+    } else {
+      // Fallback a Browser Speech API
+      this._fallbackToAdapter(cleanText, { voice, rate, pitch, volume, lang })
+    }
+  }
+
+  /**
+   * Fallback a Browser Speech Adapter
+   * @private
+   */
+  _fallbackToAdapter(text, options) {
+    this.adapter.speak(text, options)
   }
 
   /**
    * Pausa la sintesi vocale
    */
   pause() {
-    if (this.adapter) {
+    if (this.useCloud && this.cloudAdapter) {
+      this.cloudAdapter.pause()
+    } else if (this.adapter) {
       this.adapter.pause()
     }
   }
@@ -101,7 +169,9 @@ class SpeechService {
    * Riprende la sintesi vocale
    */
   resume() {
-    if (this.adapter) {
+    if (this.useCloud && this.cloudAdapter) {
+      this.cloudAdapter.resume()
+    } else if (this.adapter) {
       this.adapter.resume()
     }
   }
@@ -110,17 +180,22 @@ class SpeechService {
    * Cancella la sintesi vocale
    */
   cancel() {
-    if (this.adapter) {
+    if (this.useCloud && this.cloudAdapter) {
+      this.cloudAdapter.cancel()
+    } else if (this.adapter) {
       this.adapter.cancel()
-      this.audioAnalyzer.stop()
-      this._setState('idle')
     }
+    this.audioAnalyzer.stop()
+    this._setState('idle')
   }
 
   /**
    * Ritorna true se il servizio sta parlando
    */
   isSpeaking() {
+    if (this.useCloud && this.cloudAdapter) {
+      return this.cloudAdapter.isSpeakingNow()
+    }
     return this.adapter ? this.adapter.isSpeakingNow() : false
   }
 
@@ -217,6 +292,62 @@ class SpeechService {
     )
 
     return rankedVoices[0] || italianVoices[0]
+  }
+
+  /**
+   * M7: Configura provider Cloud TTS
+   * 
+   * @param {object} config - {provider, apiKey, region, voiceName}
+   * @example
+   *   speechService.configureCloud({
+   *     provider: 'google',
+   *     apiKey: 'YOUR_GOOGLE_API_KEY',
+   *     voiceName: 'it-IT-Neural2-A'
+   *   })
+   */
+  configureCloud(config) {
+    if (!config.apiKey) {
+      console.warn('Cloud TTS: API key required')
+      this.useCloud = false
+      return
+    }
+
+    if (!this.cloudAdapter) {
+      this.cloudAdapter = new CloudTTSAdapter(config)
+    } else {
+      this.cloudAdapter.configure(config)
+    }
+
+    this.useCloud = true
+    console.log(`✅ Cloud TTS configured: ${config.provider}`)
+  }
+
+  /**
+   * M7: Disabilita Cloud TTS (usa solo Browser Speech)
+   */
+  disableCloud() {
+    this.useCloud = false
+    console.log('Cloud TTS disabled, using Browser Speech API')
+  }
+
+  /**
+   * M7: Ritorna statistiche Cloud TTS
+   */
+  getCloudStats() {
+    if (!this.cloudAdapter) {
+      return null
+    }
+    return this.cloudAdapter.getCacheStats()
+  }
+
+  /**
+   * M7: Clearizza cache Cloud TTS
+   */
+  clearCloudCache() {
+    if (this.cloudAdapter) {
+      this.cloudAdapter.clearCache()
+      console.log('Cloud TTS cache cleared')
+    }
   }
 
   /**
