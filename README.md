@@ -16,6 +16,14 @@ App educativa interattiva per studenti delle scuole primarie e medie. Combina un
 
 Demo online: https://huggingface.co/spaces/AChierici84/StudioAmico
 
+> **🎉 Milestone 1, 2 & 3 completate!** 
+> 
+> - M1: Bot sincronizzato perfettamente con l'audio ✅
+> - M2: Bocca animata con 12 visemi (lip-sync) ✅
+> - M3: 5 Emozioni + Gesti + Respiro naturale ✅
+> 
+> Leggi [INDEX.md](INDEX.md) per la documentazione completa.
+
 ## Flusso di utilizzo
 
 1. Inserisci il nome
@@ -24,6 +32,75 @@ Demo online: https://huggingface.co/spaces/AChierici84/StudioAmico
 4. Scegli la materia
 5. Studia con lavagna, robot e microfono
 6. A fine lezione stampa il PDF con trascrizione, immagini e riassunto AI
+
+---
+
+## 🚀 Novità - Milestone 3 (Nuovo!)
+
+**5 Emozioni + Gesti sincronizzati + Respiro naturale** ✨
+
+- **Prima:** Bot con espressioni statiche
+- **Dopo:** Bot che riconosce 5 emozioni e le esprime con gesti + espressioni + effetti visivi
+
+**Cosa è nuovo:**
+- ✅ Nuovo `EmotionExtractor` - Estrae emozione dal testo (keyword matching)
+- ✅ Nuovo `GestureMapper` - Mappa emozione → gesto + espressione + bodyLanguage
+- ✅ Nuovo `BotBreathing.jsx` - Respiro naturale in idle
+- ✅ Nuovo `BotBody.jsx` - Corpo con color shift per emozione
+- ✅ Esteso `AnimationController` - Gestisce stato `emotion`
+- ✅ Esteso `SpeechService` - Integra EmotionExtractor
+- ✅ Esteso `useBotAnimation` - Gestisce emozioni + callback
+
+**5 Emozioni implementate:**
+1. **Happy** (👋 waving, 😊 happy, bounce) - Giallo/luminoso
+2. **Sad** (👉 idle, 😢 sad, droop) - Blu/scuro
+3. **Confused** (🤔 confused, 😕 confused, tilt) - Arancione/alterato
+4. **Angry** (👊 shake, 😠 angry, shake) - Rosso/intenso
+5. **Neutral** (👉 idle, 😐 neutral, still) - Default
+
+**Zero regressioni, 100% compatibilità con M1 e M2.**
+
+Leggi [MILESTONE_3_NOTES.md](MILESTONE_3_NOTES.md) per i dettagli tecnici.
+
+---
+
+## 🚀 Novità - Milestone 2 (Precedente)
+
+**Bocca animata con 12 visemi sincronizzati in tempo reale** ✨
+
+- **Prima:** Bocca statica con animazione generica
+- **Dopo:** Bocca SVG che cambia forma basata su frequenza dell'audio (12 forme diverse)
+
+**Cosa è nuovo:**
+- ✅ Nuovo `BotFace.jsx` - Componente volto con occhi e bocca SVG
+- ✅ Nuovo `AudioAnalyzer` - Estrae frequenza dal TTS
+- ✅ Nuovo `VisemeMapper` - Mappa frequenza → 12 visemi (aa, ee, ii, oo, uu, pp, ff, tt, ss, kk, ll, rr)
+- ✅ Nuovo `FrequencyAnalyzer` - Web Audio API frequency extraction
+- ✅ Esteso `AnimationController` - Gestisce stato `viseme`
+
+**Zero regressioni, 100% compatibilità con M1.**
+
+Leggi [MILESTONE_2_NOTES.md](MILESTONE_2_NOTES.md) o [MILESTONE_2_QUICK_START.md](MILESTONE_2_QUICK_START.md) per i dettagli.
+
+---
+
+## 🚀 Novità - Milestone 1
+
+**Bot sincronizzato perfettamente con l'audio** ✅
+
+- **Prima:** Bot si desincronizzava dall'audio (timeout fisso 2500ms)
+- **Dopo:** Bot sincronizzato PERFETTAMENTE (legato agli eventi Web Speech API)
+
+**Cosa è cambiato:**
+- ✅ Nuovo `SpeechService` - Gestione TTS centralizzata
+- ✅ Nuovo `AnimationController` - State manager con observer pattern
+- ✅ Nuovo `useBotAnimation` - Hook React per l'integrazione
+- ✅ Refactorizzato `Bot.jsx` - Ora usa AnimationController
+- ✅ Semplificato `App.jsx` - Rimosso 100 linee di codice legacy
+
+**Zero regressioni, 100% compatibilità.**
+
+Leggi [INDEX.md](INDEX.md) o [QUICK_START_M1.md](QUICK_START_M1.md) per iniziare subito.
 
 ---
 

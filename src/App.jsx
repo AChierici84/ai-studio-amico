@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import Bot from './components/Bot'
+import Bot from './components/Bot/Bot'
 import Whiteboard from './components/Whiteboard'
 import InputArea from './components/InputArea'
+import { speechService } from './services/speech/SpeechService'
 import './App.css'
 
 const CLASS_OPTIONS = [
@@ -81,9 +82,7 @@ function App() {
   useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-      }
+      speechService.cancel()
     }
   }, [])
 
@@ -315,130 +314,20 @@ function App() {
     buildAndPrintPdf(summaryText, nowLabel)
   }
 
-  const pickPreferredItalianVoice = () => {
-    if (!('speechSynthesis' in window)) return null
-
-    const voices = window.speechSynthesis.getVoices()
-    const italianVoices = voices.filter((voice) => voice.lang?.toLowerCase().startsWith('it'))
-
-    if (!italianVoices.length) return null
-
-    const scoreVoice = (voice) => {
-      const name = voice.name.toLowerCase()
-      let score = 0
-      const isMale = name.includes('male') || name.includes('maschio') || name.includes('man') || name.includes('diego') || name.includes('cosimo') || name.includes('giuseppe')
-      const isYoung = name.includes('young') || name.includes('teen') || name.includes('boy') || name.includes('junior')
-      const isFemale = name.includes('female') || name.includes('femmina') || name.includes('woman') || name.includes('girl') || name.includes('lucia') || name.includes('elsa') || name.includes('isabella')
-
-      if (voice.lang === 'it-IT') score += 8
-      if (!voice.localService) score += 4
-      if (name.includes('natural') || name.includes('neural') || name.includes('online')) score += 10
-      if (name.includes('enhanced') || name.includes('premium') || name.includes('hq')) score += 4
-      if (name.includes('google')) score += 5
-      if (name.includes('microsoft')) score += 5
-      if (isMale) score += 16
-      if (isYoung) score += 7
-      if (isMale && isYoung) score += 6
-      if (isFemale) score -= 18
-      if (name.includes('espeak') || name.includes('compact') || name.includes('legacy') || name.includes('sapi')) score -= 10
-      if (voice.default) score += 1
-
-      return score
-    }
-
-    const rankedVoices = [...italianVoices].sort((left, right) => scoreVoice(right) - scoreVoice(left))
-
-    return rankedVoices[0] || italianVoices[0]
-  }
-
-  const splitSpeechTextIntoChunks = (value) => {
-    const text = String(value || '').trim()
-    if (!text) return []
-
-    const sentences = text
-      .replace(/\s+/g, ' ')
-      .split(/(?<=[.!?])\s+/)
-      .filter(Boolean)
-
-    const chunks = []
-    let currentChunk = ''
-
-    sentences.forEach((sentence) => {
-      const nextChunk = currentChunk ? `${currentChunk} ${sentence}` : sentence
-      if (nextChunk.length > 340 && currentChunk) {
-        chunks.push(currentChunk)
-        currentChunk = sentence
-      } else {
-        currentChunk = nextChunk
-      }
-    })
-
-    if (currentChunk) {
-      chunks.push(currentChunk)
-    }
-
-    return chunks
-  }
-
-  const speakText = (text) => {
-    if (!('speechSynthesis' in window) || !text) return
-
-    window.speechSynthesis.cancel()
-    const preferredVoice = pickPreferredItalianVoice()
-    const chunks = text.length > 260 ? splitSpeechTextIntoChunks(text) : [text]
-
-    chunks.forEach((chunk) => {
-      const utterance = new SpeechSynthesisUtterance(chunk)
-      const voiceName = preferredVoice?.name?.toLowerCase() || ''
-      const isLikelyMaleVoice = voiceName.includes('male') || voiceName.includes('maschio') || voiceName.includes('man') || voiceName.includes('diego') || voiceName.includes('cosimo') || voiceName.includes('giuseppe')
-      const isLikelyYoungVoice = voiceName.includes('young') || voiceName.includes('teen') || voiceName.includes('boy') || voiceName.includes('junior')
-      const isLikelyNaturalVoice = voiceName.includes('natural') || voiceName.includes('neural') || voiceName.includes('online') || voiceName.includes('enhanced') || voiceName.includes('premium')
-
-      utterance.lang = 'it-IT'
-      utterance.rate = isLikelyMaleVoice
-        ? (isLikelyYoungVoice ? (isLikelyNaturalVoice ? 1.04 : 1.01) : (isLikelyNaturalVoice ? 1 : 0.97))
-        : (isLikelyNaturalVoice ? 1.01 : 0.98)
-      utterance.pitch = isLikelyMaleVoice
-        ? (isLikelyYoungVoice ? 1.03 : 0.97)
-        : 1
-      utterance.volume = 1
-
-      if (preferredVoice) {
-        utterance.voice = preferredVoice
-        utterance.lang = preferredVoice.lang
-      }
-
-      window.speechSynthesis.speak(utterance)
-    })
-  }
-
-  const markdownToSpeechText = (value) => {
-    return String(value || '')
-      .replace(/```[\s\S]*?```/g, ' ') // code block
-      .replace(/`([^`]+)`/g, '$1') // inline code
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ') // markdown image
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // markdown link
-      .replace(/^\s{0,3}#{1,6}\s+/gm, '') // headings
-      .replace(/^\s*[-*+]\s+/gm, '') // unordered list markers
-      .replace(/^\s*\d+\.\s+/gm, '') // ordered list markers
-      .replace(/[|]/g, ' ') // table separators
-      .replace(/[*_~>#]/g, '') // emphasis and quote markers
-      .replace(/\n{2,}/g, '. ') // paragraph pause
-      .replace(/\n/g, ', ') // short pause on line break
-      .replace(/\s+([,.;!?])/g, '$1') // no spaces before punctuation
-      .replace(/\s+/g, ' ')
-      .trim()
-  }
-
   const setSpeakingMessage = (message, action = 'speaking', options = {}) => {
     addLessonEntry('Amico', message)
     addLessonImages(options.images, 'Risposta AI')
     setBotMessage(message)
     setBoardImages(Array.isArray(options.images) ? options.images : [])
     setBotAction(action)
-    speakText(markdownToSpeechText(message))
-    if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    timeoutRef.current = setTimeout(() => setBotAction('idle'), 2500)
+
+    // Usa SpeechService per la sintesi vocale
+    // Il bot state viene sincronizzato automaticamente via AnimationController
+    speechService.speak(message, {
+      rate: 1,
+      pitch: 1,
+      volume: 1
+    })
   }
 
   const requestVisualsAsync = async ({ message, reply, visualPlan }) => {
