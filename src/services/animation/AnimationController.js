@@ -8,6 +8,8 @@
  * - Espressione facciale
  * - Gestualità
  * - Posizione del corpo
+ * - Emozione (M4: added)
+ * - Emotion Intensity (M4: added)
  */
 
 export class AnimationController {
@@ -20,7 +22,9 @@ export class AnimationController {
       isSpeaking: false,
       isPaused: false,
       viseme: 'silence', // silence, pp, ff, tt, ss, kk, ll, rr, aa, ee, ii, oo, uu
-      emotion: 'neutral' // happy, sad, confused, angry, neutral
+      emotion: 'neutral', // happy, sad, confused, angry, neutral (M3)
+      emotionIntensity: 'medium', // low, medium, high (M4)
+      emotionConfidence: 0 // 0 to 1 (M4)
     }
 
     this.listeners = new Set()
@@ -126,11 +130,21 @@ export class AnimationController {
 
   /**
    * Imposta l'emozione e auto-sincronizza gesture + expression
+   * M4: Added confidence and intensity parameters
    */
-  setEmotion(emotion, gestureMapper = null) {
-    if (this.state.emotion === emotion) return
+  setEmotion(emotion, gestureMapper = null, confidence = 0.5, intensity = 'medium') {
+    if (this.state.emotion === emotion && this.state.emotionConfidence === confidence) return
 
     this.state.emotion = emotion
+    this.state.emotionConfidence = confidence
+    
+    // Auto-calculate intensity from confidence (M4 feature)
+    if (intensity === 'auto') {
+      this.state.emotionIntensity = confidence > 0.7 ? 'high' :
+                                    confidence > 0.4 ? 'medium' : 'low';
+    } else {
+      this.state.emotionIntensity = intensity;
+    }
 
     // Se abbiamo un GestureMapper, aggiorna automaticamente gesture + expression
     if (gestureMapper) {
@@ -216,7 +230,9 @@ export class AnimationController {
       isSpeaking: false,
       isPaused: false,
       viseme: 'silence',
-      emotion: 'neutral'
+      emotion: 'neutral',
+      emotionIntensity: 'medium',
+      emotionConfidence: 0
     }
     this._notifyListeners()
   }

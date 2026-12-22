@@ -22,7 +22,9 @@ function Bot({ action = 'idle' }) {
     scheduleTransition,
     isSpeaking,
     viseme,
-    emotion
+    emotion,
+    emotionIntensity,
+    emotionConfidence
   } = useBotAnimation()
 
   const movementLoopRef = useRef(null)
@@ -66,7 +68,7 @@ function Bot({ action = 'idle' }) {
   return (
     <div className="bot-container" aria-hidden="true">
       <div
-        className={`bot ${state.gesture} ${state.expression} emotion-${emotion}`}
+        className={`bot ${state.gesture} ${state.expression} emotion-${emotion} intensity-${emotionIntensity}`}
         style={{
           left: `${state.bodyX}%`,
           transition: 'left 1.8s cubic-bezier(0.4, 0, 0.2, 1)'

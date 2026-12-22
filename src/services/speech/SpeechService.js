@@ -57,7 +57,7 @@ class SpeechService {
   }
 
   /**
-   * Parla un testo con voice e rate preferiti + estrae emozione
+   * Parla un testo con voice e rate preferiti + estrae emozione (M4: with confidence)
    */
   speak(text, options = {}) {
     if (!this.isInitialized) {
@@ -67,10 +67,10 @@ class SpeechService {
     const cleanText = this._cleanTextForSpeech(text)
     if (!cleanText) return
 
-    // Estrai emozione dal testo
-    const emotion = this.emotionExtractor.extract(cleanText)
+    // Estrai emozione dal testo con confidence (M4 feature)
+    const emotionData = this.emotionExtractor.extractWithConfidence(cleanText)
     if (this.onEmotionChange) {
-      this.onEmotionChange(emotion)
+      this.onEmotionChange(emotionData)
     }
 
     const voice = options.voice || this.preferredVoice

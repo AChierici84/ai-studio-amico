@@ -1,241 +1,209 @@
 /**
- * EmotionExtractor.js
- * Estrae l'emozione dal testo usando keyword matching
+ * src/services/emotion/EmotionExtractor.js
+ * M4 Version: Hybrid approach (Sentiment Analysis + Keyword Fallback)
+ *
+ * Estrae l'emozione dal testo usando:
+ * 1. Sentiment Analysis (ML-based, accurato) - metodo principale
+ * 2. Keyword Matching (fallback, veloce) - per edge cases
  *
  * Emozioni supportate: happy, sad, confused, angry, neutral
  */
 
+import { SentimentAnalyzer } from './SentimentAnalyzer.js';
+
 export class EmotionExtractor {
   constructor() {
-    // Keyword mapping per ogni emozione
+    // Initialize sentiment analyzer (M4 feature)
+    this.sentimentAnalyzer = new SentimentAnalyzer();
+
+    // Keep keyword mapping as fallback (M3 legacy)
     this.emotionKeywords = {
       happy: [
-        'bello',
-        'bellissimo',
-        'fantastico',
-        'fantastica',
-        'meraviglioso',
-        'meravigliosa',
-        'stupendo',
-        'stupenda',
-        'magnifico',
-        'magnifica',
-        'perfetto',
-        'perfetta',
-        'eccellente',
-        'eccezionale',
-        'splendido',
-        'splendida',
-        'incredibile',
-        'incre',
-        'bravissimo',
-        'bravissima',
-        'complimenti',
-        'bravo',
-        'brava',
-        'bene',
-        'bene!',
-        'fortuna',
-        'fortunato',
-        'fortunata',
-        'fortunati',
-        'felice',
-        'felici',
-        'gioia',
-        'gioioso',
-        'gioiosa',
-        'divertente',
-        'divertirsi'
+        'bello', 'bellissimo', 'fantastico', 'fantastica', 'meraviglioso',
+        'meravigliosa', 'stupendo', 'stupenda', 'magnifico', 'magnifica',
+        'perfetto', 'perfetta', 'eccellente', 'eccezionale', 'splendido',
+        'splendida', 'incredibile', 'bravissimo', 'bravissima', 'complimenti',
+        'bravo', 'brava', 'bene', 'bene!', 'fortuna', 'fortunato', 'fortunata',
+        'fortunati', 'felice', 'felici', 'gioia', 'gioioso', 'gioiosa', 'divertente'
       ],
-
       sad: [
-        'triste',
-        'tristezza',
-        'male',
-        'male!',
-        'male...',
-        'pessimo',
-        'pessima',
-        'terribile',
-        'orribile',
-        'brutto',
-        'brutta',
-        'butto',
-        'buttissimo',
-        'buttissima',
-        'dolore',
-        'dolore!',
-        'soffrire',
-        'soffrenza',
-        'infelice',
-        'infelici',
-        'sfortunato',
-        'sfortunata',
-        'sfortunati',
-        'disgrazia',
-        'disgraziatamente',
-        'peccato',
-        'peccato!',
-        'dispiacere',
-        'dispiacere!',
-        'arrabbiato (sad version)',
-        'calmo (sad)' // Note: this is a hack for the word mapping
+        'triste', 'tristezza', 'male', 'male!', 'pessimo', 'pessima', 'terribile',
+        'orribile', 'brutto', 'brutta', 'buttissimo', 'buttissima', 'dolore',
+        'dolore!', 'soffrire', 'soffrenza', 'infelice', 'infelici', 'sfortunato',
+        'sfortunata', 'sfortunati', 'disgrazia', 'disgraziatamente', 'peccato',
+        'peccato!', 'dispiacere', 'dispiacere!'
       ],
-
       confused: [
-        'cosa',
-        'cosa?',
-        'che',
-        'che?',
-        'come',
-        'come?',
-        'donde',
-        'donde?',
-        'perché',
-        'perche?',
-        'confuso',
-        'confusa',
-        'confusi',
-        'confuse',
-        'perplessità',
-        'perplessità...',
-        'incertezza',
-        'incertezza...',
-        'dubbio',
-        'dubbio?',
-        'aiuto',
-        'aiuto!',
-        'help',
-        'help!',
-        'non capisco',
-        'non so',
-        'non so...',
-        'boh',
-        'boh?',
-        'strano',
-        'strana',
-        'strano...',
-        'difficile',
-        'difficile...',
-        'complicato',
-        'complicata'
+        'cosa', 'cosa?', 'che', 'che?', 'come', 'come?', 'donde', 'donde?',
+        'perché', 'perche?', 'confuso', 'confusa', 'confusi', 'confuse',
+        'perplessità', 'perplessità...', 'incertezza', 'incertezza...', 'dubbio',
+        'dubbio?', 'aiuto', 'aiuto!', 'help', 'help!', 'non capisco', 'non so',
+        'non so...', 'boh', 'boh?', 'strano', 'strana', 'strano...', 'difficile',
+        'difficile...', 'complicato', 'complicata'
       ],
-
       angry: [
-        'arrabbiato',
-        'arrabbiata',
-        'arrabbiati',
-        'arrabbiato!',
-        'rabbia',
-        'rabbia!',
-        'rabbia!!!',
-        'infuriato',
-        'infuriata',
-        'furioso',
-        'furiosa',
-        'furiosi',
-        'furiose',
-        'ira',
-        'ira!',
-        'ira!!!',
-        'cattivo',
-        'cattiva',
-        'cattivi',
-        'cattive',
-        'male!!',
-        'male!!!',
-        'terribile!',
-        'orribile!',
-        'pessimo!',
-        'pessima!',
-        'odio',
-        'odio!',
-        'odio!!!',
-        'basta',
-        'basta!',
-        'basta!!!',
-        'no',
-        'no!',
-        'no!!!',
-        'assolutamente no',
-        'mai'
-      ],
-
-      neutral: []
-      // Default fallback
-    }
-
-    // Normalizza le keyword per la ricerca
-    this.normalizedKeywords = {}
-    for (const [emotion, keywords] of Object.entries(this.emotionKeywords)) {
-      this.normalizedKeywords[emotion] = keywords.map((kw) =>
-        kw.toLowerCase().trim()
-      )
-    }
+        'arrabbiato', 'arrabbiata', 'arrabbiati', 'arrabbiato!', 'rabbia', 'rabbia!',
+        'rabbia!!!', 'infuriato', 'infuriata', 'furioso', 'furiosa', 'furiosi', 'furiose',
+        'ira', 'ira!', 'ira!!!', 'cattivo', 'cattiva', 'cattivi', 'cattive', 'male!!',
+        'male!!!', 'terribile!', 'orribile!', 'pessimo!', 'pessima!', 'odio', 'odio!',
+        'odio!!!', 'basta', 'basta!', 'basta!!!', 'no', 'no!', 'no!!!', 'assolutamente no'
+      ]
+    };
   }
 
   /**
-   * Estrae l'emozione dal testo
-   * @param {string} text - Testo da analizzare
-   * @returns {string} Emozione (happy, sad, confused, angry, neutral)
+   * Estrae emozione using hybrid approach:
+   * 1. Prova sentiment analysis (accurato, ML-based)
+   * 2. Se confidence bassa, prova keyword matching (veloce)
    */
   extract(text) {
-    if (!text) return 'neutral'
+    // Try sentiment analysis first (more accurate)
+    const result = this.sentimentAnalyzer.analyze(text);
 
-    const lowerText = text.toLowerCase().trim()
-    const words = lowerText
-      .split(/[\s,\.!?;:—–-]+/)
-      .filter((w) => w.length > 0)
-
-    // Count per ogni emozione
-    const emotionScores = {
-      happy: 0,
-      sad: 0,
-      confused: 0,
-      angry: 0,
-      neutral: 0
+    // Se confidence è alta, usa sentiment result
+    if (result.confidence > 0.5) {
+      return result.emotion;
     }
 
-    // Cerca keyword matching
-    for (const word of words) {
-      for (const [emotion, keywords] of Object.entries(this.normalizedKeywords)) {
-        if (keywords.includes(word)) {
-          emotionScores[emotion]++
-        }
-      }
+    // Fallback: try keyword matching (for edge cases)
+    const keywordEmotion = this._extractFromKeywords(text);
+    if (keywordEmotion !== 'neutral') {
+      return keywordEmotion;
     }
 
-    // Trova l'emozione con il score più alto
-    let maxEmotion = 'neutral'
-    let maxScore = 0
-
-    for (const [emotion, score] of Object.entries(emotionScores)) {
-      if (score > maxScore) {
-        maxScore = score
-        maxEmotion = emotion
-      }
-    }
-
-    return maxEmotion
+    return result.emotion;  // sentiment result, anche se bassa confidence
   }
 
   /**
-   * Aggiunge nuove keyword per un'emozione
+   * Estrai emozione con confidence score
+   * Ritorna {emotion, confidence, score, method, details}
+   */
+  extractWithConfidence(text) {
+    // Try sentiment analysis (M4 feature)
+    const sentimentResult = this.sentimentAnalyzer.analyze(text);
+
+    if (sentimentResult.confidence > 0.5) {
+      return {
+        emotion: sentimentResult.emotion,
+        confidence: sentimentResult.confidence,
+        score: sentimentResult.score,
+        method: 'sentiment',
+        details: sentimentResult.details
+      };
+    }
+
+    // Fallback: keyword matching
+    const keywordEmotion = this._extractFromKeywords(text);
+    if (keywordEmotion !== 'neutral') {
+      return {
+        emotion: keywordEmotion,
+        confidence: 0.9,  // High confidence for strong keywords
+        score: null,
+        method: 'keyword',
+        details: null
+      };
+    }
+
+    // Final fallback: sentiment with low confidence
+    return {
+      emotion: sentimentResult.emotion,
+      confidence: sentimentResult.confidence,
+      score: sentimentResult.score,
+      method: 'sentiment_fallback',
+      details: sentimentResult.details
+    };
+  }
+
+  /**
+   * Analizza multiple emotions per testo (M4 feature)
+   * Ritorna primary + secondary + confidence
+   */
+  extractMultiple(text) {
+    return this.sentimentAnalyzer.analyzeMultipleEmotions(text);
+  }
+
+  /**
+   * Check se testo è confuso (special case, M4 feature)
+   */
+  checkConfusion(text) {
+    return this.sentimentAnalyzer.analyzeConfusion(text);
+  }
+
+  /**
+   * Keyword matching (fallback method, M3 legacy)
+   */
+  _extractFromKeywords(text) {
+    const lowerText = text.toLowerCase();
+    let highestScore = 0;
+    let detectedEmotion = 'neutral';
+
+    for (const [emotion, keywords] of Object.entries(this.emotionKeywords)) {
+      const matches = keywords.filter(keyword =>
+        lowerText.includes(keyword)
+      ).length;
+
+      if (matches > highestScore) {
+        highestScore = matches;
+        detectedEmotion = emotion;
+      }
+    }
+
+    return detectedEmotion;
+  }
+
+  /**
+   * Aggiungi keyword custom per un'emozione
    */
   addKeywords(emotion, keywords) {
     if (!this.emotionKeywords[emotion]) {
-      this.emotionKeywords[emotion] = []
+      this.emotionKeywords[emotion] = [];
     }
-    this.emotionKeywords[emotion].push(...keywords)
-    this.normalizedKeywords[emotion] = this.emotionKeywords[emotion].map((kw) =>
-      kw.toLowerCase().trim()
-    )
+    this.emotionKeywords[emotion].push(...keywords);
   }
 
   /**
-   * Ritorna le keyword di un'emozione
+   * Ritorna tutti i keyword per un'emozione
    */
   getKeywords(emotion) {
-    return this.emotionKeywords[emotion] || []
+    return this.emotionKeywords[emotion] || [];
+  }
+
+  /**
+   * Reset a default keywords
+   */
+  resetKeywords() {
+    // Reinitialize with defaults
+    this.emotionKeywords = {
+      happy: [
+        'bello', 'bellissimo', 'fantastico', 'fantastica', 'meraviglioso',
+        'meravigliosa', 'stupendo', 'stupenda', 'magnifico', 'magnifica',
+        'perfetto', 'perfetta', 'eccellente', 'eccezionale', 'splendido',
+        'splendida', 'incredibile', 'bravissimo', 'bravissima', 'complimenti',
+        'bravo', 'brava', 'bene', 'bene!', 'fortuna', 'fortunato', 'fortunata',
+        'fortunati', 'felice', 'felici', 'gioia', 'gioioso', 'gioiosa', 'divertente'
+      ],
+      sad: [
+        'triste', 'tristezza', 'male', 'male!', 'pessimo', 'pessima', 'terribile',
+        'orribile', 'brutto', 'brutta', 'buttissimo', 'buttissima', 'dolore',
+        'dolore!', 'soffrire', 'soffrenza', 'infelice', 'infelici', 'sfortunato',
+        'sfortunata', 'sfortunati', 'disgrazia', 'disgraziatamente', 'peccato',
+        'peccato!', 'dispiacere', 'dispiacere!'
+      ],
+      confused: [
+        'cosa', 'cosa?', 'che', 'che?', 'come', 'come?', 'donde', 'donde?',
+        'perché', 'perche?', 'confuso', 'confusa', 'confusi', 'confuse',
+        'perplessità', 'perplessità...', 'incertezza', 'incertezza...', 'dubbio',
+        'dubbio?', 'aiuto', 'aiuto!', 'help', 'help!', 'non capisco', 'non so',
+        'non so...', 'boh', 'boh?', 'strano', 'strana', 'strano...', 'difficile',
+        'difficile...', 'complicato', 'complicata'
+      ],
+      angry: [
+        'arrabbiato', 'arrabbiata', 'arrabbiati', 'arrabbiato!', 'rabbia', 'rabbia!',
+        'rabbia!!!', 'infuriato', 'infuriata', 'furioso', 'furiosa', 'furiosi', 'furiose',
+        'ira', 'ira!', 'ira!!!', 'cattivo', 'cattiva', 'cattivi', 'cattive', 'male!!',
+        'male!!!', 'terribile!', 'orribile!', 'pessimo!', 'pessima!', 'odio', 'odio!',
+        'odio!!!', 'basta', 'basta!', 'basta!!!', 'no', 'no!', 'no!!!', 'assolutamente no'
+      ]
+    };
   }
 }

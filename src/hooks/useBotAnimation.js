@@ -27,8 +27,14 @@ export function useBotAnimation() {
       onVisemeChange: (viseme) => {
         animationController.setViseme(viseme)
       },
-      onEmotionChange: (emotion) => {
-        animationController.setEmotion(emotion, gestureMapper)
+      onEmotionChange: (emotionData) => {
+        // M4: emotionData is now {emotion, confidence, score, details}
+        // If confidence is auto-calculated from sentiment
+        const emotion = emotionData.emotion || emotionData;
+        const confidence = emotionData.confidence !== undefined ? emotionData.confidence : 0.5;
+        const intensity = confidence > 0.7 ? 'high' : confidence > 0.4 ? 'medium' : 'low';
+        
+        animationController.setEmotion(emotion, gestureMapper, confidence, intensity);
       }
     })
 
@@ -58,6 +64,8 @@ export function useBotAnimation() {
     isPaused: state.isPaused,
     viseme: state.viseme,
     emotion: state.emotion,
+    emotionIntensity: state.emotionIntensity,
+    emotionConfidence: state.emotionConfidence,
 
     // Helper methods
     setAction: (action) => animationController.setAction(action),
@@ -66,7 +74,8 @@ export function useBotAnimation() {
     setGesture: (gesture) => animationController.setGesture(gesture),
     setBodyX: (percentX) => animationController.setBodyX(percentX),
     setViseme: (viseme) => animationController.setViseme(viseme),
-    setEmotion: (emotion) => animationController.setEmotion(emotion, gestureMapper),
+    setEmotion: (emotion, confidence = 0.5, intensity = 'auto') => 
+      animationController.setEmotion(emotion, gestureMapper, confidence, intensity),
     speak: (text, options) => speechService.speak(text, options),
     cancel: () => speechService.cancel(),
     pause: () => speechService.pause(),
