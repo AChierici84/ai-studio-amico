@@ -4,7 +4,7 @@
  * Sincronizzazione labiale con visemi in tempo reale.
  */
 
-export function BotFace({ viseme, expression, gesture }) {
+export function BotFace({ viseme, expression, gesture, mouthIntensity }) {
   // Render della bocca basato sul viseme
   const renderMouth = () => {
     const mouthShapes = {
@@ -25,8 +25,20 @@ export function BotFace({ viseme, expression, gesture }) {
 
     const mouthPath = mouthShapes[viseme] || mouthShapes.silence
 
+    // M5 Phase 2: Apply mouth intensity scaling
+    const mouthStyle = {
+      opacity: mouthIntensity?.opacity || 0.86,
+      transform: `scale(${mouthIntensity?.scale || 1.0})`
+    }
+
     return (
-      <svg width="40" height="40" viewBox="0 0 28 28" className="mouth">
+      <svg 
+        width="40" 
+        height="40" 
+        viewBox="0 0 28 28" 
+        className={`mouth mouth-intensity-${mouthIntensity?.intensity || 'medium'}`}
+        style={mouthStyle}
+      >
         <path d={mouthPath} stroke="#2c3e50" strokeWidth="1.5" fill="none" />
       </svg>
     )

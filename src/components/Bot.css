@@ -629,3 +629,43 @@
   100%    { transform: scale(1) translateY(0); }
 }
 
+/* ══════════════════════════════════════════════════════════════
+ * M5 Phase 2: Mouth Intensity Scaling (Viseme Intensity)
+ * ══════════════════════════════════════════════════════════════ */
+
+/* Base mouth intensity: scale animation duration based on confidence */
+
+/* Low confidence: muted mouth, slow viseme animation */
+.bot-face .mouth.mouth-intensity-low {
+  animation-duration: 0.4s !important;
+  /* opacity and scale already applied via inline styles */
+}
+
+/* Medium confidence: standard mouth, standard viseme animation */
+.bot-face .mouth.mouth-intensity-medium {
+  animation-duration: 0.3s !important;
+  /* opacity and scale already applied via inline styles */
+}
+
+/* High confidence: pronounced mouth, fast viseme animation */
+.bot-face .mouth.mouth-intensity-high {
+  animation-duration: 0.25s !important;
+  /* opacity and scale already applied via inline styles */
+}
+
+/* Viseme animation base (plays continuously during speech) */
+@keyframes mouth-movement {
+  0%, 100% { d: path('M12,15 Q12,13 14,13 Q16,13 16,15 Z'); }
+  50%      { d: path('M11,13 Q14,18 17,13'); }
+}
+
+.bot-face .mouth path {
+  transition: d 0.1s ease-out;
+}
+
+/* Optional: Add subtle glow to high-confidence mouth for emphasis */
+.bot-face .mouth.mouth-intensity-high {
+  filter: drop-shadow(0 0 2px rgba(52, 152, 219, 0.3));
+}
+
+

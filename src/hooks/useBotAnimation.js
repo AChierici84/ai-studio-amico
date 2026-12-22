@@ -12,10 +12,12 @@ import { animationController } from '../services/animation/AnimationController'
 import { speechService } from '../services/speech/SpeechService'
 import { GestureMapper } from '../services/emotion/GestureMapper'
 import { BreathingIntensity } from '../services/breathing/BreathingIntensity'
+import { MouthIntensityScaler } from '../services/mouth/MouthIntensityScaler' // M5 Phase 2
 
 export function useBotAnimation() {
   const [state, setState] = useState(() => animationController.getState())
   const [breathingIntensity, setBreathingIntensity] = useState('medium') // M5
+  const [mouthIntensity, setMouthIntensity] = useState({ intensity: 'medium', opacity: 0.86, scale: 1.0 }) // M5 Phase 2
   const gestureMapper = new GestureMapper()
 
   useEffect(() => {
@@ -28,6 +30,11 @@ export function useBotAnimation() {
       },
       onVisemeChange: (viseme) => {
         animationController.setViseme(viseme)
+        
+        // M5 Phase 2: Scale mouth intensity based on emotion confidence
+        const currentState = animationController.getState()
+        const mouthIntensityData = MouthIntensityScaler.getIntensity(currentState.emotionConfidence)
+        setMouthIntensity(mouthIntensityData)
       },
       onEmotionChange: (emotionData) => {
         // M4: emotionData is now {emotion, confidence, score, details}
@@ -56,6 +63,10 @@ export function useBotAnimation() {
         newState.emotionConfidence
       )
       setBreathingIntensity(newBreathingIntensity)
+      
+      // M5 Phase 2: Ricalcola mouth intensity basato su confidence
+      const newMouthIntensity = MouthIntensityScaler.getIntensity(newState.emotionConfidence)
+      setMouthIntensity(newMouthIntensity)
     })
 
     return () => {
@@ -75,7 +86,8 @@ export function useBotAnimation() {
     emotion: state.emotion,
     emotionIntensity: state.emotionIntensity,
     emotionConfidence: state.emotionConfidence,
-    breathingIntensity: breathingIntensity,  // M5 NEW
+    breathingIntensity: breathingIntensity,  // M5
+    mouthIntensity: mouthIntensity,  // M5 Phase 2 NEW
 
     // Helper methods
     setAction: (action) => animationController.setAction(action),
