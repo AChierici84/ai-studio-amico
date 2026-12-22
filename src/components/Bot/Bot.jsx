@@ -26,7 +26,8 @@ function Bot({ action = 'idle' }) {
     emotionIntensity,
     emotionConfidence,
     breathingIntensity,  // M5
-    mouthIntensity  // M5 Phase 2 NEW
+    mouthIntensity,  // M5 Phase 2
+    microExpressions  // M5 Phase 3 NEW
   } = useBotAnimation()
 
   const movementLoopRef = useRef(null)
@@ -86,7 +87,7 @@ function Bot({ action = 'idle' }) {
 
         {/* Volto animato con visemi */}
         <div className="bot-face-container">
-          <BotFace viseme={viseme} expression={state.expression} gesture={state.gesture} mouthIntensity={mouthIntensity} />
+          <BotFace viseme={viseme} expression={state.expression} gesture={state.gesture} mouthIntensity={mouthIntensity} microExpressions={microExpressions} />
         </div>
 
         {/* Respiro naturale in idle con intensità basata su emozione (M5) */}

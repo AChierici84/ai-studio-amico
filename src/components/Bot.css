@@ -668,4 +668,134 @@
   filter: drop-shadow(0 0 2px rgba(52, 152, 219, 0.3));
 }
 
+/* ══════════════════════════════════════════════════════════════
+ * M5 Phase 3: Micro-expressions (Eyes sparkle, glow, blink, etc.)
+ * ══════════════════════════════════════════════════════════════ */
+
+.bot-face .micro-expressions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.bot-face .micro-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+/* Eye Sparkle: Golden shine for happy + high confidence */
+.bot-face .micro-expressions.micro-sparkle {
+  animation: eye-sparkle 0.4s ease-in-out forwards;
+}
+
+@keyframes eye-sparkle {
+  0% {
+    opacity: 0;
+    filter: drop-shadow(0 0 2px rgba(241, 196, 15, 0));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 8px rgba(241, 196, 15, 0.8));
+  }
+  100% {
+    opacity: 0;
+    filter: drop-shadow(0 0 2px rgba(241, 196, 15, 0));
+  }
+}
+
+/* Eye Glow: Red/aggressive glow for angry + high confidence */
+.bot-face .micro-expressions.micro-eye-glow {
+  animation: eye-glow 0.6s ease-in-out forwards;
+}
+
+@keyframes eye-glow {
+  0% {
+    opacity: 0;
+    filter: drop-shadow(0 0 2px rgba(231, 76, 60, 0));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 12px rgba(231, 76, 60, 0.9));
+  }
+  100% {
+    opacity: 0.3;
+    filter: drop-shadow(0 0 6px rgba(231, 76, 60, 0.4));
+  }
+}
+
+/* Raised Brows: Eyebrow lift for surprised or confused */
+.bot-face .micro-expressions.micro-raised-brows {
+  animation: raised-brows 0.3s ease-out forwards;
+}
+
+@keyframes raised-brows {
+  0% {
+    transform: translateY(2px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+/* Triple Blink: Quick blinks for confused + low confidence */
+.bot-face .micro-expressions.micro-triple-blink {
+  animation: triple-blink 0.45s ease-in-out forwards;
+}
+
+@keyframes triple-blink {
+  0%   { opacity: 1; }
+  10%  { opacity: 0.3; }  /* Blink 1 */
+  20%  { opacity: 1; }
+  30%  { opacity: 0.3; }  /* Blink 2 */
+  40%  { opacity: 1; }
+  50%  { opacity: 0.3; }  /* Blink 3 */
+  100% { opacity: 1; }
+}
+
+/* Brightness Burst: Glow aura for joyful + high confidence */
+.bot-face .micro-expressions.micro-brightness-burst {
+  animation: brightness-burst 0.5s ease-out forwards;
+}
+
+@keyframes brightness-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+    filter: brightness(1.0);
+  }
+  50% {
+    opacity: 0.8;
+    filter: brightness(1.4) drop-shadow(0 0 10px rgba(241, 196, 15, 0.8));
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+    filter: brightness(1.0);
+  }
+}
+
+/* Combined effects can stack */
+.bot-face .micro-expressions.micro-sparkle.micro-brightness-burst {
+  animation: eye-sparkle 0.4s ease-in-out forwards, brightness-burst 0.5s ease-out 0.1s forwards;
+}
+
+/* Ensure micro-expressions trigger repeatedly */
+.bot-face .micro-expressions {
+  animation-iteration-count: 1;
+}
+
+/* Trigger animation on class change */
+.bot-face .micro-expressions.micro-sparkle,
+.bot-face .micro-expressions.micro-eye-glow,
+.bot-face .micro-expressions.micro-raised-brows,
+.bot-face .micro-expressions.micro-triple-blink,
+.bot-face .micro-expressions.micro-brightness-burst {
+  will-change: filter, opacity, transform;
+}
+
+
 

@@ -2,9 +2,12 @@
  * BotFace.jsx
  * Volto del bot con occhi, bocca, e espressioni facciali.
  * Sincronizzazione labiale con visemi in tempo reale.
+ * Micro-espressioni basate su emozione e confidenza (M5 Phase 3).
  */
 
-export function BotFace({ viseme, expression, gesture, mouthIntensity }) {
+import { MicroExpressionScaler } from '../../services/microexpressions/MicroExpressionScaler'
+
+export function BotFace({ viseme, expression, gesture, mouthIntensity, microExpressions }) {
   // Render della bocca basato sul viseme
   const renderMouth = () => {
     const mouthShapes = {
@@ -99,10 +102,29 @@ export function BotFace({ viseme, expression, gesture, mouthIntensity }) {
     )
   }
 
+  // M5 Phase 3: Render micro-espressioni
+  const renderMicroExpressions = () => {
+    const classes = MicroExpressionScaler.getClasses(microExpressions || {})
+    const filterString = MicroExpressionScaler.getFilterString(microExpressions || {})
+    
+    if (!classes) return null
+    
+    return (
+      <div 
+        className={`micro-expressions ${classes}`}
+        style={{ filter: filterString }}
+      >
+        {/* Layer overlay per effetti visivi (sparkle, glow, etc.) */}
+        <div className="micro-layer" />
+      </div>
+    )
+  }
+
   return (
     <div className="bot-face">
       {renderEyes()}
       {renderMouth()}
+      {renderMicroExpressions()}
     </div>
   )
 }

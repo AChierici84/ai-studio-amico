@@ -13,11 +13,13 @@ import { speechService } from '../services/speech/SpeechService'
 import { GestureMapper } from '../services/emotion/GestureMapper'
 import { BreathingIntensity } from '../services/breathing/BreathingIntensity'
 import { MouthIntensityScaler } from '../services/mouth/MouthIntensityScaler' // M5 Phase 2
+import { MicroExpressionScaler } from '../services/microexpressions/MicroExpressionScaler' // M5 Phase 3
 
 export function useBotAnimation() {
   const [state, setState] = useState(() => animationController.getState())
   const [breathingIntensity, setBreathingIntensity] = useState('medium') // M5
   const [mouthIntensity, setMouthIntensity] = useState({ intensity: 'medium', opacity: 0.86, scale: 1.0 }) // M5 Phase 2
+  const [microExpressions, setMicroExpressions] = useState({ description: 'neutral' }) // M5 Phase 3
   const gestureMapper = new GestureMapper()
 
   useEffect(() => {
@@ -67,6 +69,13 @@ export function useBotAnimation() {
       // M5 Phase 2: Ricalcola mouth intensity basato su confidence
       const newMouthIntensity = MouthIntensityScaler.getIntensity(newState.emotionConfidence)
       setMouthIntensity(newMouthIntensity)
+      
+      // M5 Phase 3: Calcola micro-espressioni basate su emozione e confidenza
+      const newMicroExpressions = MicroExpressionScaler.getMicroExpressions(
+        newState.emotion,
+        newState.emotionConfidence
+      )
+      setMicroExpressions(newMicroExpressions)
     })
 
     return () => {
@@ -87,7 +96,8 @@ export function useBotAnimation() {
     emotionIntensity: state.emotionIntensity,
     emotionConfidence: state.emotionConfidence,
     breathingIntensity: breathingIntensity,  // M5
-    mouthIntensity: mouthIntensity,  // M5 Phase 2 NEW
+    mouthIntensity: mouthIntensity,  // M5 Phase 2
+    microExpressions: microExpressions,  // M5 Phase 3 NEW
 
     // Helper methods
     setAction: (action) => animationController.setAction(action),
