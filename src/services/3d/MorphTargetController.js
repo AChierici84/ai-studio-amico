@@ -7,9 +7,21 @@
 export class MorphTargetController {
   constructor(mesh) {
     this.mesh = mesh
+    this.meshes = []  // Array di tutti i mesh con morph targets
     this.morphTargets = {}
     this.activeTransitions = new Map()
     this.transitionDuration = 300 // ms
+
+    // M8: Estrai tutti i mesh con morph targets dal Group/Scene
+    if (mesh) {
+      mesh.traverse((node) => {
+        if (node.morphTargetInfluences && node.morphTargetDictionary) {
+          this.meshes.push(node)
+          console.log(`✅ MorphTargetController: Found mesh with ${Object.keys(node.morphTargetDictionary).length} morph targets: ${node.name}`)
+        }
+      })
+      console.log(`✅ MorphTargetController: Total meshes with morph targets: ${this.meshes.length}`)
+    }
   }
 
   /**
@@ -19,31 +31,32 @@ export class MorphTargetController {
    * @param {number} duration - Durata transizione (ms)
    */
   setMorphTarget(targetName, value, duration = 0) {
-    if (!this.mesh || !this.mesh.morphTargetInfluences) {
-      console.warn('Mesh or morphTargetInfluences not available')
+    if (this.meshes.length === 0) {
+      console.warn('⚠️ No meshes with morph targets available')
       return
     }
 
-    const index = this.mesh.morphTargetDictionary?.[targetName]
-    if (index === undefined) {
-      console.warn(`Morph target '${targetName}' not found`)
-      return
-    }
+    // Applica il morph target a TUTTI i mesh che lo hanno
+    this.meshes.forEach((meshNode) => {
+      const index = meshNode.morphTargetDictionary?.[targetName]
+      if (index !== undefined) {
+        if (duration > 0) {
+          this._animateTransition(meshNode, index, value, duration)
+        } else {
+          meshNode.morphTargetInfluences[index] = value / 100
+        }
+      }
+    })
 
-    if (duration > 0) {
-      this._animateTransition(index, value, duration)
-    } else {
-      this.mesh.morphTargetInfluences[index] = value / 100
-      this.morphTargets[targetName] = value
-    }
+    this.morphTargets[targetName] = value
   }
 
   /**
    * Anima una transizione tra valori
    */
-  _animateTransition(index, targetValue, duration) {
+  _animateTransition(meshNode, index, targetValue, duration) {
     const startTime = Date.now()
-    const startValue = this.mesh.morphTargetInfluences[index] * 100 || 0
+    const startValue = meshNode.morphTargetInfluences[index] * 100 || 0
 
     const animate = () => {
       const elapsed = Date.now() - startTime
@@ -52,7 +65,7 @@ export class MorphTargetController {
       const currentValue =
         startValue + (targetValue - startValue) * this._easeInOutCubic(progress)
 
-      this.mesh.morphTargetInfluences[index] = currentValue / 100
+      meshNode.morphTargetInfluences[index] = currentValue / 100
 
       if (progress < 1) {
         requestAnimationFrame(animate)
@@ -105,7 +118,8 @@ export class MorphTargetController {
    * Imposta un viseme (per lip-sync)
    */
   setViseme(visemeName, intensity = 100) {
-    console.log(`Setting viseme: ${visemeName}`)
+    console.log(`🔊 M8: MorphTargetController.setViseme(${visemeName}, ${intensity})`)
+    console.log(`   Available meshes: ${this.meshes.length}`)
 
     // Disabilita tutti gli altri visemi
     const visemes = ['A', 'E', 'I', 'O', 'U', 'PP', 'FF', 'TH', 'DD', 'KK', 'SS', 'NN']
@@ -116,6 +130,7 @@ export class MorphTargetController {
     })
 
     // Abilita il viseme selezionato
+    console.log(`   → Enabling viseme_${visemeName} with intensity ${intensity}`)
     this.setMorphTarget(`viseme_${visemeName}`, intensity, 50)
   }
 

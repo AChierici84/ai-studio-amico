@@ -10,19 +10,20 @@
  * - Animation controller integration
  */
 
-import React, { Suspense, useRef, useEffect, useState } from 'react'
+import React, { Suspense, useRef, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera, OrbitControls } from '@react-three/drei'
 import { Bot3DModel } from './Bot3DModel'
 import { useBotAnimation3D } from '../../hooks/useBotAnimation3D'
+import { useBotAnimation3DState } from '../../hooks/useBotAnimation3DState' // M8: NEW
+import { animationController } from '../../services/animation/AnimationController' // M8: Import directly
 
 function SceneContent() {
   const meshRef = useRef(null)
-  const [animationState, setAnimationState] = useState({
-    state: 'idle',
-    expression: 'neutral',
-    gesture: 'idle'
-  })
+  const [meshReady, setMeshReady] = React.useState(false)  // M8: Track when mesh is ready
+  
+  // Sottoscrivi AnimationController per ricevere aggiornamenti stato
+  const animationState = useBotAnimation3DState()
 
   // Integra hook per animazioni 3D
   const morphController = useBotAnimation3D(meshRef.current, animationState)
@@ -32,32 +33,26 @@ function SceneContent() {
     // Log che il componente è montato
     console.log('✅ M8: SceneContent component mounted')
     console.log('   meshRef:', meshRef)
+    console.log('   meshReady:', meshReady)
     console.log('   morphController:', morphController)
+    console.log('   animationState:', animationState)
     
     const sceneAPI = {
       meshRef,
-      setAnimationState,
       morphController,
+      animationState,
+      meshReady,
       triggerExpression: (expr, duration = 300) => {
         console.log(`🎭 Triggering expression: ${expr}`)
-        setAnimationState((prev) => ({
-          ...prev,
-          expression: expr
-        }))
+        animationController.setExpression(expr)
       },
       triggerGesture: (gesture, duration = 300) => {
         console.log(`👋 Triggering gesture: ${gesture}`)
-        setAnimationState((prev) => ({
-          ...prev,
-          gesture
-        }))
+        animationController.setGesture(gesture)
       },
       triggerState: (state) => {
         console.log(`🤖 Triggering state: ${state}`)
-        setAnimationState((prev) => ({
-          ...prev,
-          state
-        }))
+        animationController.setState(state)
       },
       getState: () => animationState
     }
@@ -71,7 +66,7 @@ function SceneContent() {
       console.log('🧹 M8: SceneContent component unmounted')
       delete window.__bot3d_scene
     }
-  }, [animationState, morphController])
+  }, [animationState, morphController, meshReady])
 
   return (
     <>
@@ -88,7 +83,7 @@ function SceneContent() {
       <PerspectiveCamera makeDefault position={[0, 0.5, 3]} fov={50} />
 
       {/* Bot Model */}
-      <Bot3DModel meshRef={meshRef} />
+      <Bot3DModel meshRef={meshRef} onMeshReady={() => setMeshReady(true)} />
 
       {/* Development: Orbit Controls (disable in production) */}
       {import.meta.env.DEV && (

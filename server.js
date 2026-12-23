@@ -14,6 +14,9 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const DIST_DIR = path.join(__dirname, 'dist')
 
+// M7: Import Google Cloud TTS service
+import { synthesizeText, isAvailable as isGoogleTTSAvailable } from './server/google-tts-service.js'
+
 app.use(cors())
 app.use(express.json())
 
@@ -877,6 +880,43 @@ app.post('/api/evaluate-quiz', async (req, res) => {
   } catch (error) {
     console.error('Errore evaluate-quiz:', error)
     res.status(500).json({ error: 'Errore durante la valutazione del quiz' })
+  }
+})
+
+// M7: Google Cloud Text-to-Speech endpoint
+app.post('/api/synthesize-tts', async (req, res) => {
+  try {
+    const { text, languageCode = 'it-IT', voiceName = 'it-IT-Neural2-A', speakingRate = 1.0, pitch = 0.0 } = req.body
+
+    if (!text || typeof text !== 'string') {
+      return res.status(400).json({ error: 'Text parameter is required' })
+    }
+
+    if (text.length > 5000) {
+      return res.status(400).json({ error: 'Text exceeds maximum length of 5000 characters' })
+    }
+
+    console.log(`📡 M7: TTS synthesis request - ${text.length} chars`)
+
+    // Verifica se il servizio è disponibile
+    const available = await isGoogleTTSAvailable()
+    if (!available) {
+      return res.status(503).json({ error: 'Google Cloud TTS service is not available' })
+    }
+
+    // Sintetizza il testo
+    const result = await synthesizeText(text, {
+      languageCode,
+      voiceName,
+      speakingRate,
+      pitch,
+      audioEncoding: 'MP3'
+    })
+
+    res.json(result)
+  } catch (error) {
+    console.error('❌ M7: TTS error:', error.message)
+    res.status(500).json({ error: `TTS synthesis failed: ${error.message}` })
   }
 })
 

@@ -14,6 +14,7 @@ import { BrowserSpeechAdapter } from './BrowserSpeechAdapter'
 import { CloudTTSAdapter } from './CloudTTSAdapter' // M7 NEW
 import { AudioAnalyzer } from '../audio/AudioAnalyzer'
 import { EmotionExtractor } from '../emotion/EmotionExtractor'
+import { animationController } from '../animation/AnimationController' // M8: Import per Bot3D
 
 class SpeechService {
   constructor() {
@@ -28,6 +29,17 @@ class SpeechService {
     this.audioAnalyzer = new AudioAnalyzer()
     this.emotionExtractor = new EmotionExtractor()
     this.state = 'idle' // idle, speaking, paused, error
+
+    // M8: Sottoscrivi AnimationController SUBITO nel constructor per garantire che il listener
+    // sia sempre attivo, anche prima che Bot3D monti
+    console.log('🎧 M8: SpeechService.constructor - Pre-subscribing to AnimationController')
+    console.log('   Current listeners before subscribe:', animationController.listeners.size)
+    
+    this.animationUnsubscribe = animationController.subscribe((state) => {
+      console.log('🎧 M8: SpeechService level listener received state update (isSpeaking:', state.isSpeaking, ')')
+    })
+    
+    console.log('   Current listeners after subscribe:', animationController.listeners.size)
   }
 
   /**
@@ -78,7 +90,15 @@ class SpeechService {
       this.cloudAdapter = new CloudTTSAdapter({
         ...cloudConfig,
         onstart: () => {
+          console.log('🎤 M7: CloudTTSAdapter.onstart() called')
           this._setState('speaking')
+          // M8: NUOVO - Notifica AnimationController direttamente per Bot3D
+          try {
+            console.log(`🎙️ Calling animationController.setSpeechState(true, false) - controller=${animationController ? 'OK' : 'NULL'}`)
+            animationController.setSpeechState(true, false)
+          } catch (error) {
+            console.error('❌ Error calling animationController.setSpeechState:', error)
+          }
           this.audioAnalyzer.start((viseme) => {
             if (this.onVisemeChange) {
               this.onVisemeChange(viseme)
@@ -86,13 +106,40 @@ class SpeechService {
           })
         },
         onend: () => {
+          console.log('🎤 M7: CloudTTSAdapter.onend() called')
           this._setState('idle')
+          // M8: NUOVO - Notifica AnimationController direttamente per Bot3D
+          try {
+            console.log(`🎙️ Calling animationController.setSpeechState(false, false) - controller=${animationController ? 'OK' : 'NULL'}`)
+            animationController.setSpeechState(false, false)
+          } catch (error) {
+            console.error('❌ Error calling animationController.setSpeechState:', error)
+          }
           this.audioAnalyzer.stop()
         },
-        onerror: (error) => this._handleError(error),
+        onerror: (error) => {
+          console.error('🎤 M7: CloudTTSAdapter.onerror():', error)
+          this._handleError(error)
+        },
         onboundary: (evt) => this._handleBoundary(evt),
-        onpause: () => this._setState('paused'),
-        onresume: () => this._setState('speaking')
+        onpause: () => {
+          console.log('🎤 M7: CloudTTSAdapter.onpause() called')
+          this._setState('paused')
+          try {
+            animationController.setSpeechState(true, true)
+          } catch (error) {
+            console.error('❌ Error calling animationController.setSpeechState:', error)
+          }
+        },
+        onresume: () => {
+          console.log('🎤 M7: CloudTTSAdapter.onresume() called')
+          this._setState('speaking')
+          try {
+            animationController.setSpeechState(true, false)
+          } catch (error) {
+            console.error('❌ Error calling animationController.setSpeechState:', error)
+          }
+        }
       })
       this.useCloud = true
       console.log(`✅ Cloud TTS initialized: ${cloudConfig.provider}`)
@@ -312,10 +359,89 @@ class SpeechService {
       return
     }
 
+    // Crea CloudTTSAdapter con i callbacks di SpeechService
+    const cloudConfig = {
+      ...config,
+      onstart: () => {
+        console.log('🎤 M7: CloudTTSAdapter.onstart() called')
+        this._setState('speaking')
+        
+        // M8: Notifica AnimationController per Bot3D
+        try {
+          console.log('🎙️ M8: Calling animationController.setSpeechState(true, false) - controller=', animationController)
+          animationController.setSpeechState(true, false)
+        } catch(e) {
+          console.error('❌ M8: Error calling animationController.setSpeechState:', e)
+        }
+        
+        this.audioAnalyzer.start((viseme) => {
+          if (this.onVisemeChange) {
+            this.onVisemeChange(viseme)
+          }
+        })
+      },
+      onend: () => {
+        console.log('🎤 M7: CloudTTSAdapter.onend() called')
+        this._setState('idle')
+        
+        // M8: Notifica AnimationController per Bot3D
+        try {
+          console.log('🎙️ M8: Calling animationController.setSpeechState(false, false)')
+          animationController.setSpeechState(false, false)
+        } catch(e) {
+          console.error('❌ M8: Error calling animationController.setSpeechState:', e)
+        }
+        
+        this.audioAnalyzer.stop()
+      },
+      onerror: (error) => {
+        console.error('🎤 M7: CloudTTSAdapter.onerror():', error)
+        this._handleError(error)
+      },
+      onboundary: (evt) => this._handleBoundary(evt),
+      onpause: () => {
+        console.log('🎤 M7: CloudTTSAdapter.onpause() called')
+        this._setState('paused')
+        
+        // M8: Notifica AnimationController per Bot3D
+        try {
+          console.log('🎙️ M8: Calling animationController.setSpeechState(true, true)')
+          animationController.setSpeechState(true, true)
+        } catch(e) {
+          console.error('❌ M8: Error calling animationController.setSpeechState:', e)
+        }
+      },
+      onresume: () => {
+        console.log('🎤 M7: CloudTTSAdapter.onresume() called')
+        this._setState('speaking')
+        
+        // M8: Notifica AnimationController per Bot3D
+        try {
+          console.log('🎙️ M8: Calling animationController.setSpeechState(true, false)')
+          animationController.setSpeechState(true, false)
+        } catch(e) {
+          console.error('❌ M8: Error calling animationController.setSpeechState:', e)
+        }
+      },
+      // M8: Aggiungi callback per visemi (lip-sync)
+      onVisemeChange: (visemeData) => {
+        console.log('🔊 M8: CloudTTSAdapter viseme received:', visemeData)
+        // Passa al controller di animazione
+        const { viseme, intensity } = visemeData
+        if (animationController && viseme) {
+          animationController.setViseme(viseme, intensity || 100)
+        }
+        // Notifica anche via callback
+        if (this.onVisemeChange) {
+          this.onVisemeChange(visemeData)
+        }
+      }
+    }
+
     if (!this.cloudAdapter) {
-      this.cloudAdapter = new CloudTTSAdapter(config)
+      this.cloudAdapter = new CloudTTSAdapter(cloudConfig)
     } else {
-      this.cloudAdapter.configure(config)
+      this.cloudAdapter.configure(cloudConfig)
     }
 
     this.useCloud = true

@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "studioamico",
+  "private_key_id": "9ba6943a41d62421fc949a4ae48921ea0a54ffe3",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDNGNTg1DOkqrBF\nyfVEVkq3DKblAgZ3CcKn30CpH3KB9gQmLDwjgjQbixktr3QvghCBStVThRNw9jiN\nLzp2FEw2MdA1mQAJ5OV2cMqG6aZFPUAP4qMD6MHT9sDSdraMlc+8JGJoUH3Xo33J\nalQTI3Eobd9ds9AhDHreQ7rOo2S8TdurT+haCEoDzpKpyoZyyiU/IXA3aTZtmeq4\nHxNJvY/yIOvYuvBUDzeH4D19xasNdWcEimvd+GE466vaydq/TVqAJnIDo5XzfXCF\n3CrfDp2SO4ee+ffmWgY2VFYDBmHaEynKelsTNKFtwo8R/+ryueFd2EskdyuMQb7R\nmcT42Z4ZAgMBAAECggEAEgARwDu6M+5hHcw9pkZBNMiQ+zy5bt117pWAT3eO7WC3\nTixdXivGwVDCIHQrfndBVepInRXAYOPTOceWhMIqStVbYIuG6Sy5hjLHAPPlCmL3\nn41KC6/0Fv4rP9gjFGVE6qPHg+qQk4o/TMaeuLadxKkZTK2D4Oqp+/OLeShLpopc\nj4L2pfBF1Uxd67Ili8VNSGluVW65Uypwd7tUNyzfu3lX9jOqC99WbGJHK/fA80PU\n2XguPKUslEZSrT1QKbxnntoWPMXA7fwLoUlQGlkNMUrwxlRehowROdp8fx7ixLeT\nEAcVHUSQIqq7FPEDk1FJiXwkW960Ds0SmlRbFrnLQwKBgQDmi1w+SCfdgdSGQPfq\nVpg+CK4+ZXJU3qSmZjVFLd1++21ow25HhEhgBEH+Ntx9J/cxFG9LtxUuVeR1WcyH\nB/Gkj89M7/zXbZt7mrkD3ibyYNcZCgC0vTwCjvlbkjJTjVgetWN6QLqEj+4IHM9I\nRTkHvlYaaPXoh1gj3NQ8Vlx8DwKBgQDjvirrtyTk4A6KuBZvmzQ4/F2TRKKw5tlF\n6iVFANFvT8W0IstiNMjLYD95Kbeb43wsT5aQxWuAJZQn1+BML1NIbItZJFtefqig\nOmZ/SNZNMy54kbuptbCxCziLJRTsUjCXEaQYJtcwlJ8IakcU0ymuXU2TFg9oQ69C\nmwgJ/+w7VwKBgCbQq9UonN2kcD2yTos7zSIUoBGNTvSPD7WcW7esAzDP8BnFXZnY\n4b6YuOuuHO1Nf0baI+rhhkVo3LANUGwjoEGOnN5dQXqbz6O95wyJqJECUPS8RGYp\nviLII5+RO7vpfj6dV4RLxZtwCCmBgDywuutc1m5X4Z8mumY/VdRazfNtAoGAGhyB\nm0kCR+OQh0MX/2/SCv6UVAA4jwPIwYVZBJJVcOe6iS68FuRqaTb90AyCarMoV4RA\nhRS9gJHObMsJgnKin9kiGPRcLXdkKgrIGavmNi+6EkTTOWAFhCb/MqTrwzShMZDq\nOYKqhX1kxng48iBL1RwJeuW6mn+4JnDT+SGImj0CgYEAvgA/L4EhuuQXwCnaFGXg\nW4tqyiISvaW1yjS7XmePEaTRE7ziEybxexc/QWjcSxq+vXdhpbq1iouEajUmDsd+\n59NQ5IBYWUgs7wQcodNBwk0Pj8CROMe7CvS73K0DeoENfsO15PMPf5cYvAiLGaXF\ngZsPd+O7sTWhf8bEhi8tYgs=\n-----END PRIVATE KEY-----\n",
+  "client_email": "studio-amico-tts@studioamico.iam.gserviceaccount.com",
+  "client_id": "114638989188858065895",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/studio-amico-tts%40studioamico.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

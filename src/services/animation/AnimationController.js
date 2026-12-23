@@ -70,6 +70,9 @@ export class AnimationController {
     const changed =
       this.state.isSpeaking !== isSpeaking || this.state.isPaused !== isPaused
 
+    console.log(`🎙️ AnimationController.setSpeechState(${isSpeaking}, ${isPaused}) - changed: ${changed}`)
+    console.log(`   Current state: isSpeaking=${this.state.isSpeaking}, listeners=${this.listeners.size}`)
+
     this.state.isSpeaking = isSpeaking
     this.state.isPaused = isPaused
 
@@ -83,6 +86,7 @@ export class AnimationController {
     }
 
     if (changed) {
+      console.log(`📢 AnimationController: Notifying ${this.listeners.size} listeners`)
       this._notifyListeners()
     }
   }

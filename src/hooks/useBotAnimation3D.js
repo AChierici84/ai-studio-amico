@@ -12,8 +12,12 @@ export function useBotAnimation3D(mesh, animationState) {
 
   // Inizializza il controller quando il mesh è disponibile
   useEffect(() => {
-    if (!mesh) return
+    if (!mesh) {
+      console.log('⚠️ M8: useBotAnimation3D - mesh not ready yet')
+      return
+    }
 
+    console.log('✅ M8: useBotAnimation3D - mesh ready, initializing MorphTargetController')
     morphControllerRef.current = new MorphTargetController(mesh)
     console.log('✅ MorphTargetController initialized')
 
@@ -25,22 +29,33 @@ export function useBotAnimation3D(mesh, animationState) {
 
   // Sincronizza l'animazione con gli state changes
   useEffect(() => {
-    if (!morphControllerRef.current || !animationState) return
+    if (!morphControllerRef.current) {
+      console.log('⚠️ M8: morphController not ready yet, skipping animation update')
+      return
+    }
+
+    if (!animationState) return
+
+    console.log(`👁️ M8: Processing animation state:`, animationState, '- morphController ready:', !!morphControllerRef.current)
+    console.log(`   viseme available: ${animationState.viseme}`)
 
     const { state, expression, gesture, emotion, visemes } = animationState
 
     // Aggiorna l'espressione
     if (expression) {
+      console.log(`  → Setting expression: ${expression}`)
       morphControllerRef.current.setExpression(expression, 100, 300)
     }
 
     // Aggiorna il gesto corporeo
     if (gesture) {
+      console.log(`  → Setting gesture: ${gesture}`)
       morphControllerRef.current.setGesture(gesture, 100, 300)
     }
 
     // Aggiorna l'emozione (mappa alle espressioni)
     if (emotion) {
+      console.log(`  → Setting emotion: ${emotion}`)
       const emotionMap = {
         happy: 'happy',
         sad: 'sad',
@@ -56,12 +71,20 @@ export function useBotAnimation3D(mesh, animationState) {
 
     // Aggiorna i visemi (lip-sync)
     if (visemes && visemes.length > 0) {
+      console.log(`  → Setting ${visemes.length} visemes`)
       visemes.forEach(({ viseme, intensity }) => {
         morphControllerRef.current.setViseme(viseme, intensity)
       })
     }
 
+    // M8: Aggiorna singolo visema dalla voce (CloudTTS lip-sync)
+    if (animationState.viseme && animationState.viseme !== 'silence') {
+      console.log(`  → Setting viseme from state: ${animationState.viseme}`)
+      morphControllerRef.current.setViseme(animationState.viseme, 100)
+    }
+
     // State-specific animation logic
+    console.log(`  → State: ${state}`)
     switch (state) {
       case 'idle':
         // Breathing and blinking already handled by AnimationController
@@ -78,6 +101,7 @@ export function useBotAnimation3D(mesh, animationState) {
         break
 
       case 'speaking':
+        console.log(`    → Bot is SPEAKING!`)
         // Lip-sync handled via visemes parameter
         break
 

@@ -113,7 +113,7 @@ function GLBBot({ meshRef, onLoad }) {
   return null
 }
 
-export function Bot3DModel({ meshRef }) {
+export function Bot3DModel({ meshRef, onMeshReady }) {
   const [modelLoaded, setModelLoaded] = useState(false)
 
   useEffect(() => {
@@ -133,6 +133,7 @@ export function Bot3DModel({ meshRef }) {
           onLoad={() => {
             console.log('✨ M8: GLB loaded successfully, hiding placeholder')
             setModelLoaded(true)
+            onMeshReady?.()  // M8: Notify parent that mesh is ready
           }}
         />
       </Suspense>

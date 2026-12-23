@@ -21,6 +21,7 @@ export function useCloudTTS() {
     const googleApiKey = import.meta.env.VITE_GOOGLE_TTS_KEY
     const googleVoice = import.meta.env.VITE_GOOGLE_TTS_VOICE || 'it-IT-Neural2-A'
     const googleRate = parseFloat(import.meta.env.VITE_GOOGLE_TTS_RATE || '1.0')
+    const googlePitch = parseFloat(import.meta.env.VITE_GOOGLE_TTS_PITCH || '0.0')
     const googleSampleRate = parseInt(import.meta.env.VITE_GOOGLE_TTS_SAMPLE_RATE || '24000', 10)
 
     // Se API key è fornita, configura Google Cloud TTS
@@ -31,12 +32,14 @@ export function useCloudTTS() {
           apiKey: googleApiKey,
           voiceName: googleVoice,
           speakingRate: googleRate,
+          pitch: googlePitch,
           sampleRateHz: googleSampleRate
         })
 
         console.log('✅ M7: Google Cloud TTS configurato')
         console.log(`   Voice: ${googleVoice}`)
         console.log(`   Rate: ${googleRate}`)
+        console.log(`   Pitch: ${googlePitch}`)
         console.log(`   Sample Rate: ${googleSampleRate} Hz`)
       } catch (error) {
         console.error('❌ M7: Errore configurazione Google Cloud TTS:', error)

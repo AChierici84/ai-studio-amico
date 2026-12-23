@@ -28,6 +28,7 @@ export class CloudTTSAdapter {
     this.onboundary = options.onboundary || (() => {})
     this.onpause = options.onpause || (() => {})
     this.onresume = options.onresume || (() => {})
+    this.onVisemeChange = options.onVisemeChange || (() => {})  // M8: Callback per visemi
 
     // State
     this.isSupported = !!window.AudioContext
@@ -36,11 +37,13 @@ export class CloudTTSAdapter {
     this.isPlaying = false
     this.isPaused = false
     this.audioCache = new Map() // Cache for TTS audio
+    this.visemeAnalysisId = null  // M8: ID per animation frame di viseme analysis
 
     // Quality settings
     this.audioEncoding = options.audioEncoding || 'MP3' // MP3, LINEAR16, OGG_OPUS
     this.sampleRateHz = options.sampleRateHz || 24000 // 8000-48000
     this.speakingRate = options.speakingRate || 1.0 // 0.25-4.0
+    this.pitch = options.pitch || 0.0 // -20.0 to 20.0
   }
 
   /**
@@ -78,22 +81,27 @@ export class CloudTTSAdapter {
       const lang = options.lang || 'it-IT'
       const useSSML = options.useSSML || false
 
-      // Prova cache prima
+      // Prova cache prima - cache contiene AudioBuffer decodificato
       const cacheKey = this._generateCacheKey(text, voiceName, speakingRate)
       if (this.audioCache.has(cacheKey)) {
-        const audioData = this.audioCache.get(cacheKey)
-        await this._playAudioBuffer(audioData)
+        console.log('💾 CloudTTS: Audio found in cache, playing...')
+        const cachedAudioBuffer = this.audioCache.get(cacheKey)
+        this.isPlaying = true
+        console.log('📢 CloudTTS: Calling onstart() from cache')
+        this.onstart()
+        await this._playDecodedAudioBuffer(cachedAudioBuffer)
         return
       }
 
       // Notifica inizio
       this.isPlaying = true
+      console.log('📢 CloudTTS: Calling onstart() for new synthesis')
       this.onstart()
 
-      // Ottieni audio dal servizio cloud
-      let audioBuffer
+      // Ottieni audio dal servizio cloud (torna Uint8Array)
+      let audioBytes
       if (this.provider === 'google') {
-        audioBuffer = await this._synthesizeGoogle(text, {
+        audioBytes = await this._synthesizeGoogle(text, {
           voiceName,
           speakingRate,
           pitch,
@@ -102,7 +110,7 @@ export class CloudTTSAdapter {
           useSSML
         })
       } else if (this.provider === 'azure') {
-        audioBuffer = await this._synthesizeAzure(text, {
+        audioBytes = await this._synthesizeAzure(text, {
           voiceName,
           speakingRate,
           pitch,
@@ -113,21 +121,12 @@ export class CloudTTSAdapter {
         throw new Error(`Provider non supportato: ${this.provider}`)
       }
 
-      if (!audioBuffer) {
+      if (!audioBytes) {
         throw new Error('Nessun audio ricevuto dal servizio cloud')
       }
 
-      // Cache l'audio per future utilizzi
-      this.audioCache.set(cacheKey, audioBuffer)
-
-      // Limita cache a 50 items
-      if (this.audioCache.size > 50) {
-        const firstKey = this.audioCache.keys().next().value
-        this.audioCache.delete(firstKey)
-      }
-
-      // Riproduci audio
-      await this._playAudioBuffer(audioBuffer)
+      // Decodifica e riproduci audio
+      await this._playAudioBuffer(audioBytes, cacheKey)
     } catch (error) {
       console.error('Cloud TTS Error:', error)
       this.isPlaying = false
@@ -136,55 +135,57 @@ export class CloudTTSAdapter {
   }
 
   /**
-   * Sintetizza testo usando Google Cloud Text-to-Speech API
+   * Sintetizza testo usando Google Cloud Text-to-Speech API (via backend)
    * @private
    */
   async _synthesizeGoogle(text, options) {
     const { voiceName, speakingRate, pitch, volume, lang, useSSML } = options
 
-    const ssmlText = useSSML ? text : this._escapeForSSML(text)
-
+    // Usa il nostro backend endpoint invece di chiamare Google direttamente
+    // Questo usa il Service Account per l'autenticazione (più sicuro)
     const requestBody = {
-      input: { ssml: `<speak>${ssmlText}</speak>` },
-      voice: {
-        languageCode: lang,
-        name: voiceName
-      },
-      audioConfig: {
-        audioEncoding: this.audioEncoding,
-        sampleRateHz: this.sampleRateHz,
-        pitch: pitch,
-        speakingRate: speakingRate
-      }
+      text,
+      languageCode: lang,
+      voiceName,
+      speakingRate,
+      pitch: pitch || this.pitch // Usa il pitch dalla configurazione se non fornito
     }
 
-    const response = await fetch(
-      `https://texttospeech.googleapis.com/v1/text:synthesize?key=${this.apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(requestBody)
-      }
-    )
+    console.log('📡 M7: Calling backend /api/synthesize-tts...')
+
+    const response = await fetch('/api/synthesize-tts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    })
 
     if (!response.ok) {
-      throw new Error(`Google TTS API Error: ${response.status} ${response.statusText}`)
+      const errorData = await response.json().catch(() => ({}))
+      throw new Error(`Backend TTS Error: ${response.status} - ${errorData.error || response.statusText}`)
     }
 
     const data = await response.json()
 
-    if (!data.audioContent) {
-      throw new Error('No audioContent in Google TTS response')
+    if (!data.audio) {
+      throw new Error('No audio data in TTS response')
     }
 
     // Decodifica base64
-    const binaryString = atob(data.audioContent)
+    // data.audio è nel formato: "data:audio/mpeg;base64,XXX..."
+    const base64Part = data.audio.split(',')[1]
+    if (!base64Part) {
+      throw new Error('Invalid audio data format')
+    }
+
+    const binaryString = atob(base64Part)
     const bytes = new Uint8Array(binaryString.length)
     for (let i = 0; i < binaryString.length; i++) {
       bytes[i] = binaryString.charCodeAt(i)
     }
+
+    console.log(`✅ M7: Audio received - ${bytes.length} bytes`)
 
     return bytes
   }
@@ -229,51 +230,185 @@ export class CloudTTSAdapter {
   }
 
   /**
-   * Riproduci un buffer audio tramite Web Audio API
+   * Riproduci un buffer audio tramite Web Audio API (MP3 bytes da decodificare)
+   * Decodifica una sola volta e cacia l'AudioBuffer per riusi successivi
    * @private
    */
-  async _playAudioBuffer(audioData) {
+  async _playAudioBuffer(audioBytes, cacheKey) {
     return new Promise((resolve, reject) => {
       try {
         if (!this.audioContext) {
           this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
         }
 
-        // Decodifica MP3 (il browser lo farà automaticamente)
+        console.log('🔊 CloudTTS: Decoding audio buffer...')
+
+        // Decodifica MP3 bytes
         this.audioContext.decodeAudioData(
-          audioData.buffer || audioData,
+          audioBytes.buffer || audioBytes,
           (audioBuffer) => {
-            const source = this.audioContext.createBufferSource()
-            source.buffer = audioBuffer
-
-            // Collega a speaker
-            source.connect(this.audioContext.destination)
-
-            // Handler per fine riproduzione
-            source.onended = () => {
-              this.isPlaying = false
-              this.activeAudio = null
-              this.onend()
-              resolve()
+            console.log('✅ CloudTTS: Audio decoded successfully')
+            
+            // Cache l'AudioBuffer decodificato (non i bytes!)
+            if (cacheKey) {
+              this.audioCache.set(cacheKey, audioBuffer)
+              // Limita cache a 50 items
+              if (this.audioCache.size > 50) {
+                const firstKey = this.audioCache.keys().next().value
+                this.audioCache.delete(firstKey)
+              }
             }
 
-            // Avvia riproduzione
-            this.activeAudio = source
-            source.start(0)
+            // Ora riproduci
+            this._playDecodedAudioBuffer(audioBuffer)
+              .then(resolve)
+              .catch(reject)
           },
           (error) => {
+            console.error('❌ CloudTTS: Audio decode error:', error)
             this.isPlaying = false
-            console.error('Audio decode error:', error)
             reject(error)
             this.onerror(error)
           }
         )
       } catch (error) {
+        console.error('❌ CloudTTS: Playback error:', error)
         this.isPlaying = false
         reject(error)
         this.onerror(error)
       }
     })
+  }
+
+  /**
+   * Riproduci un AudioBuffer già decodificato
+   * @private
+   */
+  async _playDecodedAudioBuffer(audioBuffer) {
+    return new Promise((resolve, reject) => {
+      try {
+        if (!this.audioContext) {
+          this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
+        }
+
+        // Riprendi l'AudioContext se sospeso (browser moderni richiedono interazione utente)
+        if (this.audioContext.state === 'suspended') {
+          console.log('⏸️ CloudTTS: AudioContext suspended, resuming...')
+          this.audioContext.resume().catch(err => console.warn('Could not resume AudioContext:', err))
+        }
+
+        console.log(`🔊 CloudTTS: AudioContext state: ${this.audioContext.state}`)
+
+        const source = this.audioContext.createBufferSource()
+        source.buffer = audioBuffer
+
+        // M8: Crea un AnalyserNode per lip-sync dei visemi
+        const analyser = this.audioContext.createAnalyser()
+        analyser.fftSize = 2048
+        analyser.smoothingTimeConstant = 0.8
+        
+        // Connessione: source → analyser → destination (speaker)
+        source.connect(analyser)
+        analyser.connect(this.audioContext.destination)
+
+        // M8: Avvia analisi in tempo reale per visemi
+        this._startVisemeAnalysis(analyser)
+
+        // Handler per fine riproduzione
+        source.onended = () => {
+          console.log('⏹️ CloudTTS: Audio ended, calling onend()')
+          this.isPlaying = false
+          this.activeAudio = null
+          this._stopVisemeAnalysis()  // M8: Ferma l'analisi
+          this.onend()
+          resolve()
+        }
+
+        // Avvia riproduzione
+        this.activeAudio = source
+        source.start(0)
+        console.log('▶️ CloudTTS: Playback started')
+      } catch (error) {
+        console.error('❌ CloudTTS: Playback error:', error)
+        this.isPlaying = false
+        reject(error)
+        this.onerror(error)
+      }
+    })
+  }
+
+  /**
+   * M8: Avvia analisi in tempo reale dell'audio per lip-sync
+   * @private
+   */
+  _startVisemeAnalysis(analyser) {
+    if (this.visemeAnalysisId) {
+      cancelAnimationFrame(this.visemeAnalysisId)
+    }
+
+    const analyzeFrame = () => {
+      if (!this.isPlaying) return
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount)
+      analyser.getByteFrequencyData(dataArray)
+
+      // Trova la frequenza dominante (bin con il valore più alto)
+      let maxValue = 0
+      let maxBin = 0
+      for (let i = 0; i < dataArray.length; i++) {
+        if (dataArray[i] > maxValue) {
+          maxValue = dataArray[i]
+          maxBin = i
+        }
+      }
+
+      // Converte bin index a frequenza Hz
+      const nyquist = this.audioContext.sampleRate / 2
+      const dominantFrequency = (maxBin / analyser.frequencyBinCount) * nyquist
+
+      // M8: Mappa frequenza a visema usando VisemeMapper
+      // Per ora usiamo una semplice mappatura frequency → viseme
+      const viseme = this._mapFrequencyToViseme(dominantFrequency, maxValue)
+
+      // Triggerizza il visema via callback (SpeechService)
+      if (this.onVisemeChange) {
+        this.onVisemeChange({ viseme, intensity: Math.min(maxValue / 255 * 100, 100) })
+      }
+
+      this.visemeAnalysisId = requestAnimationFrame(analyzeFrame)
+    }
+
+    analyzeFrame()
+  }
+
+  /**
+   * M8: Ferma l'analisi dei visemi
+   * @private
+   */
+  _stopVisemeAnalysis() {
+    if (this.visemeAnalysisId) {
+      cancelAnimationFrame(this.visemeAnalysisId)
+      this.visemeAnalysisId = null
+    }
+  }
+
+  /**
+   * M8: Mappa la frequenza dominante a un visema
+   * @private
+   */
+  _mapFrequencyToViseme(frequency, amplitude) {
+    // Se amplitude è bassa, ritorna silenzio
+    if (amplitude < 30) {
+      return 'A'  // Default neutral viseme
+    }
+
+    // Mappa frequenza a visemi (semplificata)
+    if (frequency < 500) return 'O'   // Basse frequenze
+    if (frequency < 1000) return 'U'  // Medie-basse
+    if (frequency < 1500) return 'A'  // Medie
+    if (frequency < 2500) return 'E'  // Medie-alte
+    if (frequency < 3500) return 'I'  // Alte
+    return 'PP'  // Molto alte (fricative)
   }
 
   /**
