@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import './Whiteboard.css'
 
-function Whiteboard({ text, images = [], isVisualLoading = false }) {
+function Whiteboard({ text, images = [], isVisualLoading = false, children }) {
   const safeImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 4) : []
 
   return (
@@ -14,6 +14,7 @@ function Whiteboard({ text, images = [], isVisualLoading = false }) {
             {text || ''}
           </ReactMarkdown>
         </div>
+        {children}
         {isVisualLoading && (
           <div className="whiteboard-visual-loader" aria-live="polite" aria-label="Sto generando l'immagine">
             <div className="whiteboard-visual-loader-spinner"></div>

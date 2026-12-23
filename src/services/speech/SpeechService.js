@@ -171,7 +171,9 @@ class SpeechService {
     if (!cleanText) return
 
     // Estrai emozione dal testo con confidence (M4 feature)
-    const emotionData = this.emotionExtractor.extractWithConfidence(cleanText)
+    const emotionData = options.emotion
+      ? { emotion: options.emotion, confidence: 0.8 }
+      : this.emotionExtractor.extractWithConfidence(cleanText)
     if (this.onEmotionChange) {
       this.onEmotionChange(emotionData)
     }
@@ -524,6 +526,7 @@ class SpeechService {
       .replace(/\n{2,}/g, '. ') // paragraph pause
       .replace(/\n/g, ', ') // short pause on line break
       .replace(/\s+([,.;!?])/g, '$1') // no spaces before punctuation
+      .replace(/([!?:;])[.,]/g, '$1') // a capo dopo "!" o ":": niente doppia punteggiatura
       .replace(/\s+/g, ' ')
       .trim()
   }

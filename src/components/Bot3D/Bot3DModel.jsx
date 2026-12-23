@@ -29,7 +29,7 @@ export function Bot3DModel() {
     }
   }, [scene, morphs])
 
-  return <primitive object={scene} position={[0, -0.5, 0]} scale={0.75} />
+  return <primitive object={scene} rotation={[0, 0.16, 0]} />
 }
 
 useGLTF.preload(MODEL_URL)

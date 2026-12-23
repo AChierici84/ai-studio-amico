@@ -2,55 +2,17 @@ import React, { useEffect, useRef, useState } from 'react'
 import Bot from './components/Bot/Bot'
 import { Bot3D } from './components/Bot3D/Bot3D' // M8: 3D bot component
 import { useBotRenderer } from './hooks/useBotRenderer' // M8: Renderer selection
+import ActivityList from './components/ActivityList'
+import Onboarding from './components/Onboarding'
+import StudioHeader from './components/StudioHeader'
 import Whiteboard from './components/Whiteboard'
 import InputArea from './components/InputArea'
 import TTSStatus from './components/TTSStatus' // M7: TTS status display
 import { speechService } from './services/speech/SpeechService'
 import { useCloudTTS } from './hooks/useCloudTTS' // M7: Cloud TTS configuration
+import { LEARNING_AREAS, formatClass } from './data/school'
+import { addRecentSubject, clearStudent, loadStudent, saveStudent } from './services/storage/studentStorage'
 import './App.css'
-
-const CLASS_OPTIONS = [
-  '1° Elementare',
-  '2° Elementare',
-  '3° Elementare',
-  '4° Elementare',
-  '5° Elementare',
-  '1° Media',
-  '2° Media',
-  '3° Media',
-  '1° Superiore',
-  '2° Superiore',
-  '3° Superiore',
-  '4° Superiore',
-  '5° Superiore'
-]
-
-const LEARNING_AREAS = [
-  {
-    id: 'study',
-    label: 'Studiamo insieme',
-    icon: '📚',
-    description: 'Spiego e rispondo alle domande passo dopo passo.'
-  },
-  {
-    id: 'review',
-    label: 'Ripasso',
-    icon: '🧠',
-    description: 'Rivediamo i concetti principali in modo semplice.'
-  },
-  {
-    id: 'quiz',
-    label: 'Quiz interattivo',
-    icon: '🧪',
-    description: 'Ti faccio domande progressive e poi ti valuto.'
-  },
-  {
-    id: 'photo-quiz',
-    label: 'Interrogazione da foto',
-    icon: '📸',
-    description: 'Carichi pagine o appunti e ti interrogo su quelli.'
-  }
-]
 
 function App() {
   // M7: Configura Google Cloud TTS dal .env
@@ -63,27 +25,30 @@ function App() {
     console.log('🤖 M8: App render - is3D:', debugIs3D, 'isSupported:', isSupported)
   }, [debugIs3D, isSupported])
 
-  const [onboardingStep, setOnboardingStep] = useState('name') // name | class | area | subject
+  // Studente ricordato su questo dispositivo: si riparte dal "Bentornato"
+  const [savedStudent] = useState(loadStudent)
+  const [onboardingStep, setOnboardingStep] = useState(savedStudent ? 'welcome' : 'name') // welcome | name | class | subject
+  const [recentSubjects, setRecentSubjects] = useState(savedStudent?.recentSubjects || [])
+  const [isChoosing, setIsChoosing] = useState(false) // primo messaggio con le attività sulla lavagna
+  const [lessonSubjects, setLessonSubjects] = useState([]) // materie viste, per il report
   const [isStudioReady, setIsStudioReady] = useState(false)
   const [interactionPhase, setInteractionPhase] = useState('chat') // chat | askTopic | photoUpload | quiz | finished
   const [selectedArea, setSelectedArea] = useState('study')
 
-  const [nameInput, setNameInput] = useState('')
-  const [subjectInput, setSubjectInput] = useState('')
-
-  const [botMessage, setBotMessage] = useState('Ciao! Come ti chiami?')
+  const [botMessage, setBotMessage] = useState('')
   const [isThinking, setIsThinking] = useState(false)
   const [botAction, setBotAction] = useState('idle') // idle, thinking, speaking, happy, confused
   const [profile, setProfile] = useState({
-    studentName: '',
-    classLevel: '',
-    subject: '',
+    studentName: savedStudent?.studentName || '',
+    classLevel: savedStudent?.classLevel || '',
+    subject: savedStudent?.subject || '',
     topic: ''
   })
   const [conversationHistory, setConversationHistory] = useState([])
   const [quizQuestions, setQuizQuestions] = useState([])
   const [questionIndex, setQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState([])
+  const [partialAnswer, setPartialAnswer] = useState('') // risposta a voce da completare
   const [boardImages, setBoardImages] = useState([])
   const [isVisualLoading, setIsVisualLoading] = useState(false)
   const [lessonEntries, setLessonEntries] = useState([])
@@ -100,20 +65,24 @@ function App() {
     }
   }, [])
 
+  // Ricorda lo studente mentre studia
+  useEffect(() => {
+    if (isStudioReady) saveStudent(profile, recentSubjects)
+  }, [isStudioReady, profile, recentSubjects])
+
   const getAreaLabel = (areaId = selectedArea) => {
     const area = LEARNING_AREAS.find((item) => item.id === areaId)
     return area ? area.label : 'Percorso'
   }
 
-  const getBadgeLabel = () => {
-    if (interactionPhase === 'askTopic') return 'Pronti al quiz · Scegli argomento'
-    if (interactionPhase === 'photoUpload') return 'Interrogazione da foto · Carica le pagine'
-    if (interactionPhase === 'quiz') return `Quiz in corso · Domanda ${questionIndex + 1} di 5`
+  // Avviso nella barra quando la sezione aspetta qualcosa o il quiz è in corso
+  const getStatusLabel = () => {
+    if (interactionPhase === 'askTopic') return 'Scegli l\'argomento'
+    if (interactionPhase === 'photoUpload') return 'Carica le pagine'
+    if (interactionPhase === 'quiz') return `Domanda ${questionIndex + 1} di 5`
     if (interactionPhase === 'finished') return 'Quiz completato'
-    return `${getAreaLabel()} · ${profile.subject || 'Materia in corso'}`
+    return ''
   }
-
-  const isBadgeActive = interactionPhase === 'quiz'
 
   const normalizeImageUrls = (images) => {
     if (!Array.isArray(images)) return []
@@ -239,7 +208,7 @@ function App() {
         </section>`
       : ''
 
-    const title = `Lezione - ${profile.subject || 'Materia'} - ${profile.studentName || 'Studente'}`
+    const title = `Lezione - ${lessonSubjects.join(', ') || 'Materia'} - ${profile.studentName || 'Studente'}`
     const html = `<!doctype html>
 <html lang="it">
 <head>
@@ -272,8 +241,8 @@ function App() {
     <h1>Report lezione</h1>
     <div class="meta">
       <div><strong>Studente:</strong> ${escapeHtml(profile.studentName || '---')}</div>
-      <div><strong>Classe:</strong> ${escapeHtml(profile.classLevel || '---')}</div>
-      <div><strong>Materia:</strong> ${escapeHtml(profile.subject || '---')}</div>
+      <div><strong>Classe:</strong> ${escapeHtml(formatClass(profile.classLevel) || '---')}</div>
+      <div><strong>Materia:</strong> ${escapeHtml(lessonSubjects.join(', ') || '---')}</div>
       <div><strong>Area:</strong> ${escapeHtml(getAreaLabel())}</div>
       <div><strong>Data stampa:</strong> ${escapeHtml(nowLabel)}</div>
     </div>
@@ -314,7 +283,7 @@ function App() {
       const data = await postJson('/api/summarize-lesson', {
         entries: lessonEntries,
         classLevel: profile.classLevel,
-        subject: profile.subject,
+        subject: lessonSubjects.join(', '),
         area: selectedArea,
         studentName: profile.studentName
       })
@@ -340,7 +309,8 @@ function App() {
     speechService.speak(message, {
       rate: 1,
       pitch: 1,
-      volume: 1
+      volume: 1,
+      emotion: options.emotion
     })
   }
 
@@ -417,6 +387,7 @@ function App() {
     setQuizQuestions([])
     setQuestionIndex(0)
     setAnswers([])
+    setPartialAnswer('')
   }
 
   const buildWelcomeForArea = (areaId, userProfile) => {
@@ -424,29 +395,29 @@ function App() {
     const subject = userProfile.subject || 'la materia scelta'
 
     if (areaId === 'photo-quiz') {
-      return `Perfetto ${name}! Modalita interrogazione da foto attiva su ${subject}. Carica le pagine del libro o quaderno con il pulsante 📷, poi scrivi "inizia".`
+      return `Perfetto ${name}! Carica le pagine del libro o del quaderno con il pulsante delle foto, poi scrivi "inizia".`
     }
 
     if (areaId === 'quiz') {
-      return `Perfetto ${name}! Modalita quiz interattivo attiva su ${subject}. Dimmi l'argomento e iniziamo con 5 domande.`
+      return `Pronto per il quiz, ${name}? Dimmi l'argomento di ${subject} e iniziamo con 5 domande.`
     }
 
     if (areaId === 'review') {
-      return `Ottimo ${name}! Siamo in area Ripasso su ${subject}. Scrivimi cosa vuoi ripassare e ti aiuto con spiegazioni chiare.`
+      return `Ottimo ${name}, ripassiamo ${subject}! Scrivimi cosa vuoi ripassare e ti aiuto con spiegazioni chiare.`
     }
 
-    return `Ciao ${name}! Siamo in area Studiamo insieme su ${subject}. Fammi una domanda o scrivi un argomento da approfondire.`
+    return `Bene ${name}, studiamo ${subject} insieme! Fammi una domanda o scrivi un argomento da approfondire.`
   }
 
-  const startStudio = (areaId, userProfile) => {
-    setIsStudioReady(true)
+  // La trascrizione per il PDF resta: si azzera solo cambiando studente
+  const startArea = (areaId, userProfile, message) => {
     setSelectedArea(areaId)
     setConversationHistory([])
     setBoardImages([])
-    setLessonEntries([])
-    setLessonImages([])
     setStudySourceImages([])
     resetQuizState()
+    latestVisualRequestRef.current = 0
+    setIsVisualLoading(false)
 
     if (areaId === 'quiz') {
       setInteractionPhase('askTopic')
@@ -456,7 +427,23 @@ function App() {
       setInteractionPhase('chat')
     }
 
-    setSpeakingMessage(buildWelcomeForArea(areaId, userProfile), 'happy')
+    setSpeakingMessage(message || buildWelcomeForArea(areaId, userProfile), 'happy', { emotion: 'happy' })
+  }
+
+  // Entra nello studio: il primo messaggio propone le attività,
+  // ma si può anche scrivere subito (vale come "Studiamo insieme")
+  const startStudio = (subject) => {
+    const userProfile = { ...profile, subject, topic: '' }
+    setProfile(userProfile)
+    setRecentSubjects((prev) => addRecentSubject(prev, subject))
+    setLessonSubjects((prev) => (prev.includes(subject) ? prev : [...prev, subject]))
+    setIsStudioReady(true)
+    setIsChoosing(true)
+    startArea(
+      'study',
+      userProfile,
+      `## Ciao ${userProfile.studentName}! Cosa facciamo con ${subject}?\n\nScegli un'attività, oppure scrivimi subito la tua domanda.`
+    )
   }
 
   const startQuiz = async (classLevel, subject, topic) => {
@@ -470,7 +457,7 @@ function App() {
     setQuestionIndex(0)
     setAnswers([])
     setInteractionPhase('quiz')
-    setSpeakingMessage(`Perfetto, iniziamo!\n\nDomanda 1/5:\n${questions[0]}`)
+    setSpeakingMessage(`Perfetto, iniziamo!\n\nDomanda 1 di 5:\n${questions[0]}`)
   }
 
   const startPhotoQuizFromImages = async ({ classLevel, subject, topicHint, images }) => {
@@ -495,7 +482,30 @@ function App() {
     setQuestionIndex(0)
     setAnswers([])
     setInteractionPhase('quiz')
-    setSpeakingMessage(`Perfetto, iniziamo con le tue pagine!\n\nDomanda 1/5:\n${questions[0]}`)
+    setSpeakingMessage(`Perfetto, iniziamo con le tue pagine!\n\nDomanda 1 di 5:\n${questions[0]}`)
+  }
+
+  /**
+   * Risposta a voce: toglie esitazioni e divagazioni e dice se si capisce.
+   * Se il controllo non riesce si tiene la risposta così com'è: il quiz va avanti.
+   */
+  const checkSpokenAnswer = async (question, answer) => {
+    try {
+      const data = await postJson('/api/check-answer', {
+        question,
+        answer,
+        classLevel: profile.classLevel,
+        subject: profile.subject
+      })
+      return {
+        isClear: data.isClear !== false || !data.followUp,
+        answer: String(data.answer || '').trim(),
+        followUp: String(data.followUp || '').trim()
+      }
+    } catch (error) {
+      console.error('Errore controllo risposta a voce:', error)
+      return { isClear: true, answer, followUp: '' }
+    }
   }
 
   const evaluateQuiz = async (qa, classLevel, subject, topic) => {
@@ -584,75 +594,61 @@ function App() {
     setSpeakingMessage(lines.join('\n'), 'speaking')
   }
 
-  const handleNameSubmit = (event) => {
-    event.preventDefault()
-    const safeName = nameInput.trim()
-    if (!safeName) return
-
-    setProfile((prev) => ({ ...prev, studentName: safeName }))
+  const handleNameSubmit = (studentName) => {
+    // Un altro studente: il report precedente non è suo
+    if (studentName !== profile.studentName) {
+      setLessonEntries([])
+      setLessonImages([])
+      setLessonSubjects([])
+      setRecentSubjects([])
+    }
+    setProfile((prev) => ({ ...prev, studentName }))
     setOnboardingStep('class')
   }
 
   const handleClassSelect = (classLevel) => {
-    setProfile((prev) => ({
-      ...prev,
-      classLevel,
-      subject: '',
-      topic: ''
-    }))
-    setOnboardingStep('area')
-  }
-
-  const handleAreaSelect = (areaId) => {
-    setSelectedArea(areaId)
+    setProfile((prev) => ({ ...prev, classLevel }))
     setOnboardingStep('subject')
   }
 
-  const handleSubjectSubmit = async (event) => {
-    event.preventDefault()
-    const typedSubject = subjectInput.trim()
-    if (!typedSubject) return
-
-    const safeSubject = await extractValue('subject', typedSubject)
-    const updatedProfile = {
-      ...profile,
-      subject: safeSubject || typedSubject,
-      topic: ''
+  // Solo per una materia scritta a mano serve l'AI, per ripulire il testo
+  const handleOtherSubject = async (typedSubject) => {
+    let subject = typedSubject
+    try {
+      subject = (await extractValue('subject', typedSubject)) || typedSubject
+    } catch (error) {
+      console.error('Errore riconoscimento materia:', error)
     }
+    startStudio(subject)
+  }
 
-    setProfile(updatedProfile)
-    setSubjectInput('')
-    startStudio(selectedArea, updatedProfile)
+  const handleForgetStudent = () => {
+    clearStudent()
+    setProfile({ studentName: '', classLevel: '', subject: '', topic: '' })
+    setRecentSubjects([])
+    setOnboardingStep('name')
   }
 
   const handleSwitchArea = (areaId) => {
-    const updatedProfile = {
-      ...profile,
-      topic: ''
-    }
-
+    const updatedProfile = { ...profile, topic: '' }
     setProfile(updatedProfile)
-    startStudio(areaId, updatedProfile)
+    setIsChoosing(false)
+    startArea(areaId, updatedProfile)
   }
 
-  const handleChangeClass = () => {
-    resetQuizState()
+  // Dal profilo: la lezione resta in memoria e si può riprendere
+  const openOnboarding = (step) => {
+    speechService.cancel()
+    setOnboardingStep(step)
     setIsStudioReady(false)
-    setOnboardingStep('class')
-    setSubjectInput('')
-  }
-
-  const handleChangeSubject = () => {
-    resetQuizState()
-    setProfile((prev) => ({ ...prev, topic: '' }))
-    setIsStudioReady(false)
-    setOnboardingStep('subject')
   }
 
   const sendMessage = async (payload) => {
     const userInput = typeof payload === 'string' ? payload : String(payload?.text || '')
     const incomingPhotos = normalizePhotoPayload(payload?.photos)
     const textInput = userInput.trim()
+    const isVoice = payload?.source === 'voice'
+    const isQuizAnswer = interactionPhase === 'quiz'
 
     if (!textInput && !incomingPhotos.length) return
 
@@ -662,10 +658,12 @@ function App() {
       addLessonEntry('Studente', `[Ha caricato ${incomingPhotos.length} foto di studio]`)
     }
 
-    if (textInput) {
+    // Nel quiz si annota la risposta già ripulita
+    if (textInput && !isQuizAnswer) {
       addLessonEntry('Studente', textInput)
     }
 
+    setIsChoosing(false)
     setIsThinking(true)
     setBotAction('thinking')
     setBotMessage('Sto pensando...')
@@ -679,7 +677,7 @@ function App() {
         await startQuiz(updatedProfile.classLevel, updatedProfile.subject, topic)
       } else if (interactionPhase === 'photoUpload') {
         if (!effectivePhotos.length) {
-          setSpeakingMessage('Per iniziare devo vedere almeno una foto. Premi il pulsante 📷 e carica una pagina ben leggibile.', 'confused')
+          setSpeakingMessage('Per iniziare devo vedere almeno una foto. Premi il pulsante delle foto e carica una pagina ben leggibile.', 'confused')
         } else {
           const topicHint = textInput || profile.topic || ''
           await startPhotoQuizFromImages({
@@ -697,13 +695,30 @@ function App() {
         }
 
         const currentQuestion = quizQuestions[questionIndex]
-        const nextAnswers = [...answers, { question: currentQuestion, answer: textInput }]
+        let answer = [partialAnswer, textInput].filter(Boolean).join(' ')
+
+        if (isVoice) {
+          const checked = await checkSpokenAnswer(currentQuestion, answer)
+          // Si chiede di precisare una volta sola per domanda, tenendo la parte buona
+          if (!checked.isClear && !partialAnswer) {
+            addLessonEntry('Studente', textInput)
+            setPartialAnswer(checked.answer || ' ')
+            setSpeakingMessage(`${checked.followUp}\n\nDomanda ${questionIndex + 1} di 5:\n${currentQuestion}`)
+            setIsThinking(false)
+            return
+          }
+          answer = checked.answer || answer.trim()
+        }
+
+        addLessonEntry('Studente', answer.trim())
+        setPartialAnswer('')
+        const nextAnswers = [...answers, { question: currentQuestion, answer: answer.trim() }]
         setAnswers(nextAnswers)
 
         if (questionIndex < 4) {
           const nextIndex = questionIndex + 1
           setQuestionIndex(nextIndex)
-          setSpeakingMessage(`Domanda ${nextIndex + 1}/5:\n${quizQuestions[nextIndex]}`)
+          setSpeakingMessage(`Domanda ${nextIndex + 1} di 5:\n${quizQuestions[nextIndex]}`)
         } else {
           if (selectedArea === 'photo-quiz') {
             await evaluatePhotoQuiz(nextAnswers, profile.classLevel, profile.subject, profile.topic, effectivePhotos)
@@ -720,7 +735,7 @@ function App() {
           if (selectedArea === 'photo-quiz') {
             if (!effectivePhotos.length) {
               setInteractionPhase('photoUpload')
-              setSpeakingMessage('Carica di nuovo le pagine con il pulsante 📷 e poi scrivi "inizia".')
+              setSpeakingMessage('Carica di nuovo le pagine con il pulsante delle foto e poi scrivi "inizia".')
             } else {
               await startPhotoQuizFromImages({
                 classLevel: profile.classLevel,
@@ -738,7 +753,7 @@ function App() {
           setProfile((prev) => ({ ...prev, topic: '' }))
           if (selectedArea === 'photo-quiz') {
             setStudySourceImages([])
-            setSpeakingMessage('Va bene, carica nuove foto con il pulsante 📷 e poi scrivi "inizia".')
+            setSpeakingMessage('Va bene, carica nuove foto con il pulsante delle foto e poi scrivi "inizia".')
           } else {
             setSpeakingMessage('Va bene, cambiamo argomento. Su cosa vuoi essere interrogato adesso?')
           }
@@ -748,29 +763,31 @@ function App() {
             : 'Dimmi "stesso argomento" se vuoi altre domande, oppure "cambiare argomento".')
         }
       } else {
-        // Aggiorna il badge argomento in modalita studio/ripasso senza bloccare la risposta chat.
-        const quickTopic = textInput
-          .trim()
-          .split(/[.!?\n]/)[0]
-          .slice(0, 90)
-
-        if (quickTopic) {
-          setProfile((prev) => ({ ...prev, topic: quickTopic }))
+        // Aggiorna l'argomento nella barra senza bloccare la risposta
+        const updateTopic = () => {
+          extractValue('topic', textInput)
+            .then((topicValue) => {
+              const cleanedTopic = (topicValue || '').trim()
+              if (cleanedTopic) {
+                setProfile((prev) => ({ ...prev, topic: cleanedTopic }))
+              }
+            })
+            .catch((topicError) => {
+              console.error('Errore estrazione topic chat:', topicError)
+            })
         }
 
-        extractValue('topic', textInput)
-          .then((topicValue) => {
-            const cleanedTopic = (topicValue || '').trim()
-            if (cleanedTopic) {
-              setProfile((prev) => ({ ...prev, topic: cleanedTopic }))
-            }
-          })
-          .catch((topicError) => {
-            console.error('Errore estrazione topic chat:', topicError)
-          })
+        if (!isVoice) {
+          const quickTopic = textInput.split(/[.!?\n]/)[0].slice(0, 90)
+          if (quickTopic) {
+            setProfile((prev) => ({ ...prev, topic: quickTopic }))
+          }
+          updateTopic()
+        }
 
         const data = await postJson('/api/chat', {
           message: textInput,
+          isVoice,
           conversationHistory: conversationHistory.slice(-8),
           area: selectedArea,
           classLevel: profile.classLevel,
@@ -784,6 +801,13 @@ function App() {
           return next.slice(-12)
         })
         setSpeakingMessage(reply)
+
+        // Il robot ha chiesto di spiegarsi meglio: niente argomento né immagini
+        if (data.needsClarification) {
+          setIsThinking(false)
+          return
+        }
+        if (isVoice) updateTopic()
 
         requestVisualsAsync({
           message: textInput,
@@ -808,207 +832,61 @@ function App() {
     setIsThinking(false)
   }
 
-  const renderOnboarding = () => {
-    if (onboardingStep === 'name') {
-      return (
-        <section className="onboarding-card">
-          <h1>Benvenuto in AI Studio Amico</h1>
-          <p>Prima di iniziare, scrivi il tuo nome.</p>
-          <form onSubmit={handleNameSubmit} className="onboarding-form">
-            <input
-              type="text"
-              value={nameInput}
-              onChange={(event) => setNameInput(event.target.value)}
-              placeholder="Es. Luca"
-              className="onboarding-input"
-              maxLength={40}
-              autoFocus
-            />
-            <button type="submit" className="onboarding-primary-button" disabled={!nameInput.trim()}>
-              Continua
-            </button>
-          </form>
-        </section>
-      )
-    }
-
-    if (onboardingStep === 'class') {
-      return (
-        <section className="onboarding-card">
-          <h2>Ciao {profile.studentName}, seleziona la tua classe</h2>
-          <div className="class-grid" role="list" aria-label="Scelta classe">
-            {CLASS_OPTIONS.map((className) => (
-              <button
-                key={className}
-                type="button"
-                className={`class-option ${profile.classLevel === className ? 'selected' : ''}`}
-                onClick={() => handleClassSelect(className)}
-              >
-                {className}
-              </button>
-            ))}
-          </div>
-        </section>
-      )
-    }
-
-    if (onboardingStep === 'area') {
-      return (
-        <section className="onboarding-card">
-          <h2>Scegli l'area di lavoro</h2>
-          <p>Seleziona una delle modalita per continuare.</p>
-          <div className="area-grid" role="list" aria-label="Aree disponibili">
-            {LEARNING_AREAS.map((area) => (
-              <button
-                key={area.id}
-                type="button"
-                className="area-option"
-                onClick={() => handleAreaSelect(area.id)}
-              >
-                <span className="area-icon" aria-hidden="true">{area.icon}</span>
-                <span className="area-title">{area.label}</span>
-                <span className="area-description">{area.description}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )
-    }
-
-    return (
-      <section className="onboarding-card">
-        <h2>Ultimo passo: scegli la materia</h2>
-        <p>Area selezionata: <strong>{getAreaLabel(selectedArea)}</strong></p>
-        <form onSubmit={handleSubjectSubmit} className="onboarding-form">
-          <input
-            type="text"
-            value={subjectInput}
-            onChange={(event) => setSubjectInput(event.target.value)}
-            placeholder="Es. Matematica, Scienze, Italiano"
-            className="onboarding-input"
-            maxLength={80}
-            autoFocus
-          />
-          <button type="submit" className="onboarding-primary-button" disabled={!subjectInput.trim()}>
-            Apri studio
-          </button>
-        </form>
-      </section>
-    )
-  }
-
   if (!isStudioReady) {
     return (
-      <div className="app-container onboarding-mode">
-        <div className="onboarding-wrap">
-          <div className="page-logo-wrap" aria-label="AI Studio Amico">
-            <img src="/logo.png" alt="AI Studio Amico" className="page-logo" />
-          </div>
-          {renderOnboarding()}
-        </div>
-      </div>
+      <Onboarding
+        step={onboardingStep}
+        profile={profile}
+        lastTopic={savedStudent?.topic}
+        recentSubjects={recentSubjects}
+        bot={is3D && isSupported ? <Bot3D action="happy" /> : <img src="/bot.png" alt="" />}
+        hasLesson={lessonSubjects.length > 0}
+        onStep={setOnboardingStep}
+        onContinue={() => startStudio(profile.subject)}
+        onForget={handleForgetStudent}
+        onNameSubmit={handleNameSubmit}
+        onClassSelect={handleClassSelect}
+        onSubjectSelect={startStudio}
+        onOtherSubject={handleOtherSubject}
+        onBackToLesson={() => setIsStudioReady(true)}
+      />
     )
   }
 
   return (
-    <div className="app-container">
-      <TTSStatus /> {/* M7: Visualizza stato TTS */}
-      <div className="main-content">
-        <div className="page-logo-wrap" aria-label="AI Studio Amico">
-          <img src="/logo.png" alt="AI Studio Amico" className="page-logo" />
+    <div className="app-container studio">
+      {import.meta.env.DEV && <TTSStatus />} {/* Stato della voce: solo in sviluppo */}
+
+      <StudioHeader
+        areas={LEARNING_AREAS}
+        selectedArea={selectedArea}
+        isChoosing={isChoosing}
+        onSelectArea={handleSwitchArea}
+        profile={profile}
+        status={getStatusLabel()}
+        photoCount={studySourceImages.length}
+        onChangeClass={() => openOnboarding('class')}
+        onChangeSubject={() => openOnboarding('subject')}
+        onPrint={handlePrintLessonPdf}
+        isBusy={isThinking}
+        isPrinting={isPrinting}
+        canPrint={lessonEntries.length > 0 || lessonImages.length > 0}
+      />
+
+      <main className="studio-stage">
+        <Whiteboard text={botMessage} images={boardImages} isVisualLoading={isVisualLoading}>
+          {isChoosing && <ActivityList areas={LEARNING_AREAS} onSelect={handleSwitchArea} />}
+        </Whiteboard>
+        <div className="studio-bot">
+          {is3D && isSupported ? <Bot3D action={botAction} /> : <Bot action={botAction} />}
         </div>
-        <div className="scene">
-          <div className="whiteboard-stage">
-            <div className={`progress-badge ${isBadgeActive ? 'is-active' : 'is-inactive'}`}>
-              {getBadgeLabel()}
-            </div>
-            <div className="whiteboard-layout">
-              <div className="board-column">
-                <Whiteboard text={botMessage} images={boardImages} isVisualLoading={isVisualLoading} />
+      </main>
 
-                <div className="topic-badge-wrap">
-                  <div className="topic-badge">
-                    <span className="topic-badge-label">Argomento selezionato</span>
-                    <span className="topic-badge-value">{profile.topic || '---'}</span>
-                  </div>
-                </div>
-
-                <InputArea
-                  onSendMessage={sendMessage}
-                  isLoading={isThinking}
-                  allowPhotoUpload={selectedArea === 'photo-quiz'}
-                />
-              </div>
-
-              <div className="side-column">
-                <aside className="level-card">
-                  <h3>Profilo studio</h3>
-                  <div className="level-row">
-                    <p><strong>Nome:</strong> {profile.studentName || '---'}</p>
-                  </div>
-                  <div className="level-row">
-                    <p><strong>Classe:</strong> {profile.classLevel || '---'}</p>
-                    <button
-                      type="button"
-                      className="level-action-button"
-                      onClick={handleChangeClass}
-                    >
-                      Cambia classe
-                    </button>
-                  </div>
-                  <div className="level-row">
-                    <p><strong>Materia:</strong> {profile.subject || '---'}</p>
-                    <button
-                      type="button"
-                      className="level-action-button"
-                      onClick={handleChangeSubject}
-                    >
-                      Cambia materia
-                    </button>
-                  </div>
-                  <div className="level-row area-row">
-                    <p><strong>Area:</strong> {getAreaLabel()}</p>
-                  </div>
-                  {selectedArea === 'photo-quiz' && (
-                    <div className="level-row area-row">
-                      <p><strong>Pagine caricate:</strong> {studySourceImages.length}</p>
-                    </div>
-                  )}
-
-                  <div className="mini-area-switch" role="group" aria-label="Cambia area">
-                    {LEARNING_AREAS.map((area) => (
-                      <button
-                        key={area.id}
-                        type="button"
-                        className={`mini-area-button ${selectedArea === area.id ? 'is-selected' : ''}`}
-                        onClick={() => handleSwitchArea(area.id)}
-                      >
-                        <span aria-hidden="true">{area.icon}</span>
-                        {area.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="lesson-actions">
-                    <button
-                      type="button"
-                      className="level-action-button lesson-print-button"
-                      onClick={handlePrintLessonPdf}
-                      disabled={isPrinting || (!lessonEntries.length && !lessonImages.length)}
-                    >
-                      {isPrinting ? 'Sto generando il riassunto…' : 'Fine lezione · Stampa PDF'}
-                    </button>
-                  </div>
-                </aside>
-
-                <div className="side-bot-wrap">
-                  {is3D && isSupported ? <Bot3D action={botAction} /> : <Bot action={botAction} />}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <InputArea
+        onSendMessage={sendMessage}
+        isLoading={isThinking}
+        allowPhotoUpload={selectedArea === 'photo-quiz'}
+      />
     </div>
   )
 }

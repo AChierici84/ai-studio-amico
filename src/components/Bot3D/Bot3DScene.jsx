@@ -11,7 +11,7 @@
 
 import React, { Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { PerspectiveCamera, OrbitControls } from '@react-three/drei'
+import { PerspectiveCamera } from '@react-three/drei'
 import { Bot3DModel } from './Bot3DModel'
 
 function SceneContent() {
@@ -25,22 +25,14 @@ function SceneContent() {
       />
       <pointLight position={[-5, 3, -5]} intensity={0.3} />
 
-      {/* Camera - lowered to show more bottom space */}
-      <PerspectiveCamera makeDefault position={[0, 0.5, 3]} fov={50} />
+      {/* Il robot (1,7 unità) occupa i 3/4 dell'altezza del riquadro: è ciò che lo
+          rende alto 3/4 della lavagna. Se cambi un valore, ricontrolla App.css */}
+      <PerspectiveCamera makeDefault position={[0, 1.09, 5.33]} fov={24} />
 
       {/* Bot Model */}
       <Suspense fallback={null}>
         <Bot3DModel />
       </Suspense>
-
-      {/* Development: Orbit Controls (disable in production) */}
-      {import.meta.env.DEV && (
-        <OrbitControls
-          enableZoom={true}
-          enablePan={true}
-          enableRotate={true}
-        />
-      )}
     </>
   )
 }
@@ -50,7 +42,7 @@ export function Bot3DScene() {
     <div className="bot-3d-container">
       <Canvas
         flat /* niente tone mapping: colori fedeli al modello */
-        camera={{ position: [0, 0.5, 3], fov: 50 }}
+        style={{ pointerEvents: 'none' }} /* clic e rotella vanno alla lavagna sotto */
         gl={{
           antialias: true,
           alpha: true,

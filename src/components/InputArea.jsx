@@ -1,6 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
+import { useDictation } from '../hooks/useDictation'
+import { speechService } from '../services/speech/SpeechService'
+import Icon from './Icon'
 import './InputArea.css'
-import sendIcon from '../assets/send-icon.svg'
 
 const fileToDataUrl = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader()
@@ -11,103 +13,29 @@ const fileToDataUrl = (file) => new Promise((resolve, reject) => {
 
 function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
   const [input, setInput] = useState('')
-  const [isListening, setIsListening] = useState(false)
   const [selectedPhotos, setSelectedPhotos] = useState([])
-  const [micError, setMicError] = useState('')
-  const recognitionRef = useRef(null)
-  const listeningTimeoutRef = useRef(null)
   const fileInputRef = useRef(null)
   const cameraInputRef = useRef(null)
-  // Keep onSendMessage in a ref so we never need to recreate the recognition object
-  const onSendMessageRef = useRef(onSendMessage)
-  useEffect(() => { onSendMessageRef.current = onSendMessage }, [onSendMessage])
 
-  const isSpeechSupported = typeof window !== 'undefined' &&
-    !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+  const send = (text, source) => {
+    if ((!text && !selectedPhotos.length) || isLoading) return
+    onSendMessage({ text, source, photos: selectedPhotos.map((item) => item.dataUrl) })
+    setInput('')
+    setSelectedPhotos([])
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    if (cameraInputRef.current) cameraInputRef.current.value = ''
+  }
 
-  // Inizializza Web Speech API — only once on mount
-  useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SpeechRecognition) return
-
-    const recognition = new SpeechRecognition()
-    recognition.lang = 'it-IT'
-    recognition.continuous = false
-    recognition.interimResults = true
-    recognitionRef.current = recognition
-
-    recognition.onstart = () => {
-      setIsListening(true)
-      setMicError('')
-      if (listeningTimeoutRef.current) clearTimeout(listeningTimeoutRef.current)
-      listeningTimeoutRef.current = setTimeout(() => recognition.stop(), 30000)
-    }
-
-    recognition.onend = () => {
-      setIsListening(false)
-      if (listeningTimeoutRef.current) clearTimeout(listeningTimeoutRef.current)
-    }
-
-    recognition.onresult = (event) => {
-      let transcript = ''
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript
-      }
-      setInput(transcript)
-
-      if (event.results[event.results.length - 1].isFinal) {
-        setTimeout(() => {
-          if (transcript.trim()) {
-            onSendMessageRef.current(transcript)
-            setInput('')
-          }
-        }, 500)
-      }
-    }
-
-    recognition.onerror = (event) => {
-      console.error('Errore Speech Recognition:', event.error)
-      setIsListening(false)
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setMicError('Permesso microfono negato. Abilitalo nelle impostazioni del browser.')
-      } else if (event.error === 'no-speech') {
-        setMicError('Nessun suono rilevato. Riprova.')
-      } else if (event.error === 'network') {
-        setMicError('Errore di rete durante il riconoscimento vocale.')
-      } else {
-        setMicError('Errore microfono: ' + event.error)
-      }
-      // Clear error after 4 seconds
-      setTimeout(() => setMicError(''), 4000)
-    }
-
-    return () => {
-      recognition.abort()
-      recognitionRef.current = null
-    }
-  }, [])
+  const dictation = useDictation({
+    onText: setInput,
+    onDone: (text) => (text ? send(text, 'voice') : setInput(''))
+  })
+  const { isListening, error: micError } = dictation
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const text = input.trim()
-    const hasPhotos = selectedPhotos.length > 0
-
-    if ((text || hasPhotos) && !isLoading) {
-      onSendMessage({
-        text,
-        photos: selectedPhotos.map((item) => item.dataUrl)
-      })
-      setInput('')
-      setSelectedPhotos([])
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
-
-      if (cameraInputRef.current) {
-        cameraInputRef.current.value = ''
-      }
-    }
+    if (isListening) dictation.finish()
+    else send(input.trim(), 'text')
   }
 
   const handlePhotoSelect = async (event) => {
@@ -143,13 +71,12 @@ function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
   }
 
   const handleMicClick = () => {
-    if (recognitionRef.current) {
-      if (isListening) {
-        recognitionRef.current.stop()
-      } else {
-        recognitionRef.current.start()
-      }
+    if (isListening) {
+      dictation.finish()
+      return
     }
+    speechService.cancel() // altrimenti il microfono trascrive la voce del robot
+    dictation.start(input)
   }
 
   const handleKeyDown = (e) => {
@@ -168,8 +95,10 @@ function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
           onKeyDown={handleKeyDown}
           placeholder="Scrivi qui o usa il microfono"
           className="text-input"
-          rows={3}
+          rows={1}
+          aria-label="Scrivi ad Amico"
           disabled={isLoading}
+          readOnly={isListening}
         />
 
         <div className="input-actions">
@@ -199,8 +128,9 @@ function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isLoading}
                 title="Aggiungi foto di pagine o appunti"
+                aria-label="Aggiungi foto"
               >
-                🖼️
+                <Icon name="image" size={28} />
               </button>
               <button
                 type="button"
@@ -208,21 +138,23 @@ function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
                 onClick={() => cameraInputRef.current?.click()}
                 disabled={isLoading}
                 title="Scatta una foto"
+                aria-label="Scatta una foto"
               >
-                📸
+                <Icon name="camera" size={28} />
               </button>
             </>
           )}
 
-          {isSpeechSupported ? (
+          {dictation.isSupported ? (
             <button
               type="button"
               onClick={handleMicClick}
               className={`mic-button ${isListening ? 'listening' : ''}`}
               disabled={isLoading}
-              title={isListening ? 'In ascolto... Clicca per fermare' : 'Clicca per usare il microfono'}
+              title={isListening ? 'Ho finito di parlare' : 'Clicca per usare il microfono'}
+              aria-label={isListening ? 'Ho finito di parlare' : 'Parla al microfono'}
             >
-              <span className="mic-icon">🎤</span>
+              <Icon name="mic" size={28} />
             </button>
           ) : (
             <button
@@ -230,17 +162,20 @@ function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
               className="mic-button mic-unsupported"
               disabled
               title="Riconoscimento vocale non supportato da questo browser. Usa Chrome su Android o Safari su iOS 17+."
+              aria-label="Microfono non disponibile"
             >
-              <span className="mic-icon">🎤</span>
+              <Icon name="mic" size={28} />
             </button>
           )}
 
           <button
             type="submit"
             className="send-button"
+            aria-label="Invia"
             disabled={isLoading || (!input.trim() && !selectedPhotos.length)}
           >
-            {isLoading ? '⏳' : <img src={sendIcon} alt="Invia" className="send-icon-img" />}
+            <span className="send-label">{isLoading ? 'Attendi' : 'Invia'}</span>
+            <Icon name="send" />
           </button>
         </div>
       </form>
@@ -270,7 +205,9 @@ function InputArea({ onSendMessage, isLoading, allowPhotoUpload = false }) {
       {isListening && (
         <div className="listening-indicator">
           <div className="pulse"></div>
-          <span>In ascolto...</span>
+          <span role="status">Ti ascolto, fai con calma…</span>
+          <button type="button" className="listening-done" onClick={() => dictation.finish()}>Ho finito</button>
+          <button type="button" className="listening-cancel" onClick={() => dictation.finish(false)}>Annulla</button>
         </div>
       )}
     </div>

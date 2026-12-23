@@ -4,6 +4,11 @@
   box-sizing: border-box;
 }
 
+:root {
+  --font-title: 'Fredoka Variable', 'Trebuchet MS', sans-serif;
+  --font-text: 'Nunito Variable', 'Segoe UI', sans-serif;
+}
+
 html, body, #root {
   width: 100%;
   height: 100%;
@@ -22,6 +27,7 @@ button {
   font-family: inherit;
 }
 
-input {
+input,
+textarea {
   font-family: inherit;
 }
