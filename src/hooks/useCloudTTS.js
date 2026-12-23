@@ -17,11 +17,11 @@ import { speechService } from '../services/speech/SpeechService'
 
 export function useCloudTTS() {
   useEffect(() => {
-    // Leggi configurazioni da .env
-    const googleApiKey = import.meta.env.REACT_APP_GOOGLE_TTS_KEY
-    const googleVoice = import.meta.env.REACT_APP_GOOGLE_TTS_VOICE || 'it-IT-Neural2-A'
-    const googleRate = parseFloat(import.meta.env.REACT_APP_GOOGLE_TTS_RATE || '1.0')
-    const googleSampleRate = parseInt(import.meta.env.REACT_APP_GOOGLE_TTS_SAMPLE_RATE || '24000', 10)
+    // Leggi configurazioni da .env (Vite usa il prefisso VITE_)
+    const googleApiKey = import.meta.env.VITE_GOOGLE_TTS_KEY
+    const googleVoice = import.meta.env.VITE_GOOGLE_TTS_VOICE || 'it-IT-Neural2-A'
+    const googleRate = parseFloat(import.meta.env.VITE_GOOGLE_TTS_RATE || '1.0')
+    const googleSampleRate = parseInt(import.meta.env.VITE_GOOGLE_TTS_SAMPLE_RATE || '24000', 10)
 
     // Se API key è fornita, configura Google Cloud TTS
     if (googleApiKey && googleApiKey.trim()) {
@@ -47,7 +47,7 @@ export function useCloudTTS() {
       // Nessuna API key: usa Browser Speech API
       console.log('ℹ️  M7: Google Cloud TTS non configurato')
       console.log('   Usando Browser Speech API (fallback)')
-      console.log('   Per abilitare Google TTS, imposta REACT_APP_GOOGLE_TTS_KEY nel .env')
+      console.log('   Per abilitare Google TTS, imposta VITE_GOOGLE_TTS_KEY nel .env')
       speechService.disableCloud()
     }
 

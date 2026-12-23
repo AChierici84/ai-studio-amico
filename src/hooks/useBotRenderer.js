@@ -12,22 +12,23 @@
 import { useState, useEffect } from 'react'
 
 export function useBotRenderer() {
-  const [renderer, setRenderer] = useState('2d') // '2d' | '3d'
+  // Leggi configurazione PRIMA del primo render
+  const enable3D = import.meta.env.VITE_BOT_3D_ENABLED === 'true'
+  
+  // Inizializza con il valore corretto
+  const [renderer, setRenderer] = useState(enable3D ? '3d' : '2d')
   const [renderError, setRenderError] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enable3D) // Loading solo se 3D è abilitato
+  const [webglSupported, setWebglSupported] = useState(true)
 
   useEffect(() => {
-    // Leggi configurazione da .env
-    const enable3D = import.meta.env.VITE_BOT_3D_ENABLED === 'true'
-    
+    // Se 2D è già stato scelto, non controllare WebGL
     if (!enable3D) {
       console.log('ℹ️  M8: Bot 3D disabled. Using 2D bot.')
-      setRenderer('2d')
       setLoading(false)
       return
     }
 
-    // Prova a caricare 3D
     console.log('🔄 M8: Attempting to load Bot 3D...')
     
     // Check if WebGL is supported
@@ -37,6 +38,7 @@ export function useBotRenderer() {
     if (!webgl) {
       console.warn('⚠️  M8: WebGL not supported. Falling back to 2D bot.')
       setRenderer('2d')
+      setWebglSupported(false)
       setRenderError('WebGL not supported')
       setLoading(false)
       return
@@ -63,7 +65,7 @@ export function useBotRenderer() {
     }
 
     setLoading(false)
-  }, [])
+  }, [enable3D])
 
   return {
     renderer,          // '2d' | '3d'
@@ -71,6 +73,7 @@ export function useBotRenderer() {
     is3D: renderer === '3d',
     loading,
     renderError,
+    isSupported: webglSupported,
     
     // Methods for switching (use with caution)
     forceRenderer(mode) {
@@ -85,7 +88,7 @@ export function useBotRenderer() {
         mode: renderer,
         loading,
         error: renderError,
-        webglSupported: typeof WebGLRenderingContext !== 'undefined'
+        webglSupported
       }
     }
   }

@@ -4,12 +4,17 @@
  * Wrapper di Bot3DScene con error handling
  */
 
-import React, { Suspense, useState } from 'react'
+import React, { Suspense, useState, useEffect } from 'react'
 import { Bot3DScene } from './Bot3DScene'
 import './Bot3D.css'
 
 export function Bot3D() {
   const [error, setError] = useState(null)
+
+  useEffect(() => {
+    console.log('🎬 M8: Bot3D component mounting...')
+    return () => console.log('🧹 M8: Bot3D component unmounting')
+  }, [])
 
   if (error) {
     return (

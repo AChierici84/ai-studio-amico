@@ -57,7 +57,11 @@ function App() {
   useCloudTTS()
 
   // M8: Seleziona renderer (2D o 3D)
-  const { is3D, isSupported } = useBotRenderer()
+  const { is3D, is3D: debugIs3D, isSupported } = useBotRenderer()
+  
+  useEffect(() => {
+    console.log('🤖 M8: App render - is3D:', debugIs3D, 'isSupported:', isSupported)
+  }, [debugIs3D, isSupported])
 
   const [onboardingStep, setOnboardingStep] = useState('name') // name | class | area | subject
   const [isStudioReady, setIsStudioReady] = useState(false)
