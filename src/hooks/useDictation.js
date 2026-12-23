@@ -8,9 +8,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const SILENCE_MS = 4000 // silenzio dopo aver parlato: la risposta è finita
-const FIRST_WORD_MS = 12000 // tempo per iniziare a parlare
-const MAX_MS = 120000
+const SILENCE_MS = 7000 // silenzio dopo aver parlato: la risposta è finita
+const FIRST_WORD_MS = 20000 // tempo per iniziare a parlare
+const MAX_MS = 180000
 
 const ERRORS = {
   'not-allowed': 'Permesso microfono negato. Abilitalo nelle impostazioni del browser.',

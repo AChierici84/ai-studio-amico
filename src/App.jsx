@@ -809,7 +809,7 @@ function App() {
         }
         if (isVoice) updateTopic()
 
-        requestVisualsAsync({
+        if (data.imagesEnabled) requestVisualsAsync({
           message: textInput,
           reply,
           visualPlan: {
