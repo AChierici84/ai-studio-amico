@@ -19,7 +19,7 @@ export function useCloudTTS() {
   useEffect(() => {
     // Leggi configurazioni da .env (Vite usa il prefisso VITE_)
     const googleApiKey = import.meta.env.VITE_GOOGLE_TTS_KEY
-    const googleVoice = import.meta.env.VITE_GOOGLE_TTS_VOICE || 'it-IT-Neural2-A'
+    const googleVoice = import.meta.env.VITE_GOOGLE_TTS_VOICE || 'it-IT-Neural2-F'
     const googleRate = parseFloat(import.meta.env.VITE_GOOGLE_TTS_RATE || '1.0')
     const googlePitch = parseFloat(import.meta.env.VITE_GOOGLE_TTS_PITCH || '0.0')
     const googleSampleRate = parseInt(import.meta.env.VITE_GOOGLE_TTS_SAMPLE_RATE || '24000', 10)

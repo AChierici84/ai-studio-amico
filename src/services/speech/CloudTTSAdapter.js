@@ -19,7 +19,7 @@ export class CloudTTSAdapter {
     this.provider = options.provider || 'google' // 'google' o 'azure'
     this.apiKey = options.apiKey || null
     this.region = options.region || 'us-central1' // For Azure: eastus, westus, etc.
-    this.voiceName = options.voiceName || 'it-IT-Neural2-A' // Default voice
+    this.voiceName = options.voiceName || 'it-IT-Neural2-F' // Voce maschile
 
     // Callbacks
     this.onstart = options.onstart || (() => {})
@@ -28,11 +28,15 @@ export class CloudTTSAdapter {
     this.onboundary = options.onboundary || (() => {})
     this.onpause = options.onpause || (() => {})
     this.onresume = options.onresume || (() => {})
+    this.oncache = options.oncache || (() => {}) // Un audio è stato salvato in cache
     this.onVisemeChange = options.onVisemeChange || (() => {})  // M8: Callback per visemi
 
     // State
     this.isSupported = !!window.AudioContext
     this.activeAudio = null
+    this.requestId = 0 // Scarta le risposte arrivate dopo un nuovo speak() o cancel()
+    this.playback = null // { text, start, duration } dell'audio in riproduzione
+    this.currentText = ''
     this.audioContext = null
     this.isPlaying = false
     this.isPaused = false
@@ -43,7 +47,7 @@ export class CloudTTSAdapter {
     this.audioEncoding = options.audioEncoding || 'MP3' // MP3, LINEAR16, OGG_OPUS
     this.sampleRateHz = options.sampleRateHz || 24000 // 8000-48000
     this.speakingRate = options.speakingRate || 1.0 // 0.25-4.0
-    this.pitch = options.pitch || 0.0 // -20.0 to 20.0
+    this.pitch = options.pitch ?? 0 // -20.0 to 20.0
   }
 
   /**
@@ -69,20 +73,23 @@ export class CloudTTSAdapter {
       return
     }
 
+    // Cancella audio precedente
+    this.cancel()
+    const requestId = this.requestId
+
     try {
-      // Cancella audio precedente
-      this.cancel()
+      this.currentText = text
 
       // Prepara i parametri
       const voiceName = options.voice || this.voiceName
       const speakingRate = options.rate !== undefined ? options.rate : this.speakingRate
-      const pitch = options.pitch !== undefined ? options.pitch : 0
+      const pitch = options.pitch !== undefined ? options.pitch : this.pitch
       const volume = options.volume !== undefined ? options.volume : 1.0
       const lang = options.lang || 'it-IT'
       const useSSML = options.useSSML || false
 
       // Prova cache prima - cache contiene AudioBuffer decodificato
-      const cacheKey = this._generateCacheKey(text, voiceName, speakingRate)
+      const cacheKey = this._generateCacheKey(text, voiceName, speakingRate, pitch)
       if (this.audioCache.has(cacheKey)) {
         console.log('💾 CloudTTS: Audio found in cache, playing...')
         const cachedAudioBuffer = this.audioCache.get(cacheKey)
@@ -121,6 +128,8 @@ export class CloudTTSAdapter {
         throw new Error(`Provider non supportato: ${this.provider}`)
       }
 
+      if (requestId !== this.requestId) return
+
       if (!audioBytes) {
         throw new Error('Nessun audio ricevuto dal servizio cloud')
       }
@@ -128,9 +137,11 @@ export class CloudTTSAdapter {
       // Decodifica e riproduci audio
       await this._playAudioBuffer(audioBytes, cacheKey)
     } catch (error) {
+      if (requestId !== this.requestId) return
       console.error('Cloud TTS Error:', error)
       this.isPlaying = false
       this.onerror(error)
+      throw error // SpeechService passa alla voce del browser
     }
   }
 
@@ -148,7 +159,7 @@ export class CloudTTSAdapter {
       languageCode: lang,
       voiceName,
       speakingRate,
-      pitch: pitch || this.pitch // Usa il pitch dalla configurazione se non fornito
+      pitch
     }
 
     console.log('📡 M7: Calling backend /api/synthesize-tts...')
@@ -235,6 +246,7 @@ export class CloudTTSAdapter {
    * @private
    */
   async _playAudioBuffer(audioBytes, cacheKey) {
+    const requestId = this.requestId
     return new Promise((resolve, reject) => {
       try {
         if (!this.audioContext) {
@@ -257,7 +269,10 @@ export class CloudTTSAdapter {
                 const firstKey = this.audioCache.keys().next().value
                 this.audioCache.delete(firstKey)
               }
+              this.oncache()
             }
+
+            if (requestId !== this.requestId) return resolve()
 
             // Ora riproduci
             this._playDecodedAudioBuffer(audioBuffer)
@@ -266,16 +281,12 @@ export class CloudTTSAdapter {
           },
           (error) => {
             console.error('❌ CloudTTS: Audio decode error:', error)
-            this.isPlaying = false
             reject(error)
-            this.onerror(error)
           }
         )
       } catch (error) {
         console.error('❌ CloudTTS: Playback error:', error)
-        this.isPlaying = false
         reject(error)
-        this.onerror(error)
       }
     })
   }
@@ -319,6 +330,7 @@ export class CloudTTSAdapter {
           console.log('⏹️ CloudTTS: Audio ended, calling onend()')
           this.isPlaying = false
           this.activeAudio = null
+          this.playback = null
           this._stopVisemeAnalysis()  // M8: Ferma l'analisi
           this.onend()
           resolve()
@@ -327,12 +339,15 @@ export class CloudTTSAdapter {
         // Avvia riproduzione
         this.activeAudio = source
         source.start(0)
+        this.playback = {
+          text: this.currentText,
+          start: performance.now(),
+          duration: audioBuffer.duration
+        }
         console.log('▶️ CloudTTS: Playback started')
       } catch (error) {
         console.error('❌ CloudTTS: Playback error:', error)
-        this.isPlaying = false
         reject(error)
-        this.onerror(error)
       }
     })
   }
@@ -399,7 +414,7 @@ export class CloudTTSAdapter {
   _mapFrequencyToViseme(frequency, amplitude) {
     // Se amplitude è bassa, ritorna silenzio
     if (amplitude < 30) {
-      return 'A'  // Default neutral viseme
+      return 'silence'  // Bocca chiusa nelle pause
     }
 
     // Mappa frequenza a visemi (semplificata)
@@ -437,14 +452,18 @@ export class CloudTTSAdapter {
    * Cancella la riproduzione
    */
   cancel() {
+    this.requestId += 1
     if (this.activeAudio) {
       try {
+        // Altrimenti l'onended del vecchio audio spegnerebbe quello nuovo
+        this.activeAudio.onended = null
         this.activeAudio.stop()
       } catch (e) {
         // Già stoppato
       }
       this.activeAudio = null
     }
+    this.playback = null
     this.isPlaying = false
     this.isPaused = false
   }
@@ -460,8 +479,9 @@ export class CloudTTSAdapter {
    * Genera chiave per cache
    * @private
    */
-  _generateCacheKey(text, voiceName, speakingRate) {
-    return `${voiceName}_${speakingRate}_${text.substring(0, 50)}`
+  _generateCacheKey(text, voiceName, speakingRate, pitch) {
+    // Testo intero: due messaggi possono iniziare allo stesso modo
+    return `${voiceName}_${speakingRate}_${pitch}_${text}`
   }
 
   /**
@@ -514,6 +534,7 @@ export class CloudTTSAdapter {
     if (options.audioEncoding) this.audioEncoding = options.audioEncoding
     if (options.sampleRateHz) this.sampleRateHz = options.sampleRateHz
     if (options.speakingRate) this.speakingRate = options.speakingRate
+    if (options.pitch !== undefined) this.pitch = options.pitch
   }
 
   /**

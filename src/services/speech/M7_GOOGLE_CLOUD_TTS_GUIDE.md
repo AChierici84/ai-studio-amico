@@ -60,27 +60,18 @@ Nel file `.env` del progetto:
 
 ```env
 # Google Cloud Text-to-Speech
-REACT_APP_GOOGLE_TTS_KEY=YOUR_API_KEY_HERE
+VITE_GOOGLE_TTS_KEY=YOUR_API_KEY_HERE
 
 # Configurazioni vocali (opzionali)
-REACT_APP_GOOGLE_TTS_VOICE=it-IT-Neural2-A      # it-IT-Neural2-C per voce femminile
-REACT_APP_GOOGLE_TTS_RATE=1.0                    # Velocità (0.25-4.0)
-REACT_APP_GOOGLE_TTS_SAMPLE_RATE=24000           # Qualità Hz (8000-48000)
+VITE_GOOGLE_TTS_VOICE=it-IT-Neural2-F      # it-IT-Neural2-E per voce femminile
+VITE_GOOGLE_TTS_RATE=1.0                    # Velocità (0.25-4.0)
+VITE_GOOGLE_TTS_SAMPLE_RATE=24000           # Qualità Hz (8000-48000)
 ```
 
 ### 🎤 Voci disponibili
 
-#### Italiano maschili (Neural2):
-- `it-IT-Neural2-A` (giovane, naturale) **← Consigliato**
-
-#### Italiano femminili (Neural2):
-- `it-IT-Neural2-C` (naturale, chiaro)
-
-#### Altre voci standard:
-- `it-IT-Standard-A` (maschile)
-- `it-IT-Standard-B` (maschile)
-- `it-IT-Standard-C` (femminile)
-- `it-IT-Standard-D` (femminile)
+- Maschili: `it-IT-Neural2-F` (consigliata), `it-IT-Wavenet-F`, `it-IT-Standard-F`
+- Femminili: `it-IT-Neural2-E`, `it-IT-Wavenet-E`, `it-IT-Standard-E`
 
 **Nota:** Le voci Neural2 hanno qualità superiore ma costi leggermente più alti.
 
@@ -88,7 +79,7 @@ REACT_APP_GOOGLE_TTS_SAMPLE_RATE=24000           # Qualità Hz (8000-48000)
 
 | Parametro | Range | Default | Descrizione |
 |-----------|-------|---------|-------------|
-| `GOOGLE_TTS_VOICE` | String | it-IT-Neural2-A | Nome della voce |
+| `GOOGLE_TTS_VOICE` | String | it-IT-Neural2-F | Nome della voce |
 | `GOOGLE_TTS_RATE` | 0.25-4.0 | 1.0 | Velocità di lettura |
 | `GOOGLE_TTS_SAMPLE_RATE` | 8000-48000 | 24000 | Qualità audio (Hz) |
 
@@ -118,7 +109,7 @@ Se Google Cloud TTS non è disponibile/configurato:
 Log di debug nella console:
 ```
 ✅ M7: Google Cloud TTS configurato
-   Voice: it-IT-Neural2-A
+   Voice: it-IT-Neural2-F
    Rate: 1.0
    Sample Rate: 24000 Hz
 
@@ -160,7 +151,7 @@ Monitora utilizzo: https://console.cloud.google.com/billing/resourcemanagement
 **NON committare la API key:**
 ```bash
 # ✅ Corretto: nel .env locale
-REACT_APP_GOOGLE_TTS_KEY=sk_***
+VITE_GOOGLE_TTS_KEY=sk_***
 
 # ❌ SBAGLIATO: committare la key
 git add .env  # NO!
@@ -184,7 +175,7 @@ console.log(speechService.getCloudStats()) // Cache stats
 
 // Parla con Google TTS (se configurato)
 speechService.speak('Ciao, sono Studio Amico!', {
-  voice: 'it-IT-Neural2-A',
+  voice: 'it-IT-Neural2-F',
   rate: 1.0
 })
 
@@ -198,7 +189,7 @@ speechService.clearCloudCache()
 ### 🐛 Troubleshooting
 
 #### Errore: "API key required"
-- ✅ Verifica che `REACT_APP_GOOGLE_TTS_KEY` sia nel .env
+- ✅ Verifica che `VITE_GOOGLE_TTS_KEY` sia nel .env
 - ✅ Restart dev server dopo modifiche a .env
 
 #### Errore: "texttospeech.googleapis.com 403"

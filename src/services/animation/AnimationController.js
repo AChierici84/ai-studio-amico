@@ -45,8 +45,10 @@ export class AnimationController {
    * Notifica tutti i listener dello stato
    */
   _notifyListeners() {
+    // Copia: con lo stesso oggetto React non vedrebbe il cambiamento
+    const snapshot = this.getState()
     this.listeners.forEach((callback) => {
-      callback(this.state)
+      callback(snapshot)
     })
   }
 
@@ -73,6 +75,7 @@ export class AnimationController {
     console.log(`🎙️ AnimationController.setSpeechState(${isSpeaking}, ${isPaused}) - changed: ${changed}`)
     console.log(`   Current state: isSpeaking=${this.state.isSpeaking}, listeners=${this.listeners.size}`)
 
+    const wasSpeaking = this.state.isSpeaking
     this.state.isSpeaking = isSpeaking
     this.state.isPaused = isPaused
 
@@ -80,7 +83,10 @@ export class AnimationController {
     if (isSpeaking && this.state.action !== 'speaking') {
       this.state.action = 'speaking'
       this._syncExpressionAndGesture('speaking')
-    } else if (!isSpeaking && this.state.action === 'speaking') {
+    } else if (
+      !isSpeaking &&
+      (this.state.action === 'speaking' || (wasSpeaking && this.state.action !== 'thinking'))
+    ) {
       this.state.action = 'idle'
       this._syncExpressionAndGesture('idle')
     }

@@ -1002,7 +1002,7 @@ function App() {
                 </aside>
 
                 <div className="side-bot-wrap">
-                  {is3D && isSupported ? <Bot3D /> : <Bot action={botAction} />}
+                  {is3D && isSupported ? <Bot3D action={botAction} /> : <Bot action={botAction} />}
                 </div>
               </div>
             </div>

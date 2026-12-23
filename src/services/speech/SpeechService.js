@@ -24,6 +24,7 @@ class SpeechService {
     this.useCloud = false // M7: Usa cloud TTS? (default: browser fallback)
     this.preferredVoice = null
     this.onStateChange = null
+    this.statusListeners = new Set() // Pannelli che mostrano stato e cache
     this.onVisemeChange = null
     this.onEmotionChange = null
     this.audioAnalyzer = new AudioAnalyzer()
@@ -52,8 +53,6 @@ class SpeechService {
    *   - cloudConfig: config cloud TTS (M7) {provider, apiKey, region, voiceName}
    */
   initialize(options = {}) {
-    if (this.isInitialized) return this.adapter
-
     const { 
       onStateChange = null, 
       onVisemeChange = null, 
@@ -61,13 +60,21 @@ class SpeechService {
       cloudConfig = null  // M7 NEW
     } = options
 
-    this.onStateChange = onStateChange
-    this.onVisemeChange = onVisemeChange
-    this.onEmotionChange = onEmotionChange
+    // I callback si registrano anche se speak() ha già inizializzato il servizio
+    // (il messaggio di benvenuto parte prima che il bot sia montato)
+    if (onStateChange) this.onStateChange = onStateChange
+    if (onVisemeChange) this.onVisemeChange = onVisemeChange
+    if (onEmotionChange) this.onEmotionChange = onEmotionChange
+
+    if (this.isInitialized) {
+      if (onStateChange) onStateChange(this.state)
+      return this.adapter
+    }
 
     // Inizializza Browser adapter (sempre)
     this.adapter = new BrowserSpeechAdapter({
       onstart: (evt) => {
+        this.browserSpeech.start = performance.now()
         this._setState('speaking')
         this.audioAnalyzer.start((viseme) => {
           if (this.onVisemeChange) {
@@ -177,13 +184,9 @@ class SpeechService {
 
     // M7: Prova Cloud TTS prima
     if (this.useCloud && this.cloudAdapter) {
-      this.cloudAdapter.speak(cleanText, {
-        voice,
-        rate,
-        pitch,
-        volume,
-        lang
-      }).catch((error) => {
+      // Voce, velocità e pitch arrivano dal .env: quelli qui sopra sono per la voce
+      // del browser, che usa oggetti voce e scale diverse (pitch 1 = normale)
+      this.cloudAdapter.speak(cleanText, { volume, lang }).catch((error) => {
         console.warn('Cloud TTS failed, falling back to Browser Speech:', error)
         this._fallbackToAdapter(cleanText, { voice, rate, pitch, volume, lang })
       })
@@ -198,7 +201,33 @@ class SpeechService {
    * @private
    */
   _fallbackToAdapter(text, options) {
+    this.browserSpeech = { text, rate: options.rate || 1, start: null }
     this.adapter.speak(text, options)
+  }
+
+  /**
+   * Testo in lettura e avanzamento, per il lip-sync del bot 3D
+   * @returns {object|null} { text, elapsed, duration?, rate?, silent }
+   */
+  getLipSync() {
+    if (this.state !== 'speaking') return null
+
+    const playback = this.cloudAdapter?.playback
+    if (playback) {
+      return {
+        text: playback.text,
+        elapsed: (performance.now() - playback.start) / 1000,
+        duration: playback.duration,
+        silent: animationController.state.viseme === 'silence'
+      }
+    }
+
+    if (this.browserSpeech?.start) {
+      const { text, rate, start } = this.browserSpeech
+      return { text, rate, elapsed: (performance.now() - start) / 1000, silent: false }
+    }
+
+    return null
   }
 
   /**
@@ -349,7 +378,7 @@ class SpeechService {
    *   speechService.configureCloud({
    *     provider: 'google',
    *     apiKey: 'YOUR_GOOGLE_API_KEY',
-   *     voiceName: 'it-IT-Neural2-A'
+   *     voiceName: 'it-IT-Neural2-F'
    *   })
    */
   configureCloud(config) {
@@ -362,6 +391,7 @@ class SpeechService {
     // Crea CloudTTSAdapter con i callbacks di SpeechService
     const cloudConfig = {
       ...config,
+      oncache: () => this._notifyStatus(),
       onstart: () => {
         console.log('🎤 M7: CloudTTSAdapter.onstart() called')
         this._setState('speaking')
@@ -425,15 +455,14 @@ class SpeechService {
       },
       // M8: Aggiungi callback per visemi (lip-sync)
       onVisemeChange: (visemeData) => {
-        console.log('🔊 M8: CloudTTSAdapter viseme received:', visemeData)
         // Passa al controller di animazione
-        const { viseme, intensity } = visemeData
+        const { viseme } = visemeData
         if (animationController && viseme) {
-          animationController.setViseme(viseme, intensity || 100)
+          animationController.setViseme(viseme)
         }
         // Notifica anche via callback
         if (this.onVisemeChange) {
-          this.onVisemeChange(visemeData)
+          this.onVisemeChange(viseme)
         }
       }
     }
@@ -445,6 +474,7 @@ class SpeechService {
     }
 
     this.useCloud = true
+    this._notifyStatus()
     console.log(`✅ Cloud TTS configured: ${config.provider}`)
   }
 
@@ -472,6 +502,7 @@ class SpeechService {
   clearCloudCache() {
     if (this.cloudAdapter) {
       this.cloudAdapter.clearCache()
+      this._notifyStatus()
       console.log('Cloud TTS cache cleared')
     }
   }
@@ -503,10 +534,24 @@ class SpeechService {
   _setState(newState) {
     if (this.state !== newState) {
       this.state = newState
+      this._notifyStatus()
       if (this.onStateChange) {
         this.onStateChange(newState)
       }
     }
+  }
+
+  /**
+   * Avvisa quando cambiano lo stato della voce o la cache
+   * @returns {function} per annullare l'iscrizione
+   */
+  subscribeStatus(listener) {
+    this.statusListeners.add(listener)
+    return () => this.statusListeners.delete(listener)
+  }
+
+  _notifyStatus() {
+    this.statusListeners.forEach((listener) => listener())
   }
 
   /**

@@ -15,41 +15,17 @@ import { speechService } from '../services/speech/SpeechService'
 import './TTSStatus.css'
 
 export default function TTSStatus() {
-  const [ttsStatus, setTtsStatus] = useState({
-    provider: 'browser',
-    isCloudEnabled: false,
-    cacheStats: null,
-    speechState: 'idle'
+  const readStatus = () => ({
+    isCloudEnabled: speechService.useCloud,
+    cacheStats: speechService.getCloudStats(),
+    speechState: speechService.getState()
   })
+  const [ttsStatus, setTtsStatus] = useState(readStatus)
 
   useEffect(() => {
-    // Aggiorna lo stato iniziale
-    const isCloudEnabled = speechService.useCloud
-    const provider = isCloudEnabled ? 'google' : 'browser'
-    const cacheStats = speechService.getCloudStats()
-
-    setTtsStatus({
-      provider,
-      isCloudEnabled,
-      cacheStats,
-      speechState: speechService.getState()
-    })
-
-    // Subscribe a cambiamenti di stato della sintesi vocale
-    const originalOnStateChange = speechService.onStateChange
-    speechService.onStateChange = (newState) => {
-      setTtsStatus((prev) => ({
-        ...prev,
-        speechState: newState
-      }))
-      if (originalOnStateChange) {
-        originalOnStateChange(newState)
-      }
-    }
-
-    return () => {
-      speechService.onStateChange = originalOnStateChange
-    }
+    const update = () => setTtsStatus(readStatus())
+    update()
+    return speechService.subscribeStatus(update)
   }, [])
 
   const getProviderLabel = () => {

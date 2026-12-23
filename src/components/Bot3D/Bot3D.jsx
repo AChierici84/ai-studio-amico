@@ -6,32 +6,23 @@
 
 import React, { Suspense, useState, useEffect } from 'react'
 import { Bot3DScene } from './Bot3DScene'
-import { animationController } from '../../services/animation/AnimationController' // M8: Import for subscription
+import { animationController } from '../../services/animation/AnimationController'
+import { useBotAnimation } from '../../hooks/useBotAnimation'
 import './Bot3D.css'
 
-export function Bot3D() {
+export function Bot3D({ action = 'idle' }) {
   const [error, setError] = useState(null)
 
+  // Collega voce ed emozioni ad AnimationController (stesso hook del bot 2D)
+  const { setAction } = useBotAnimation()
+
+  // Azione decisa dall'app: thinking, happy, confused...
+  // "speaking" arriva invece dalla voce, quando l'audio parte davvero
   useEffect(() => {
-    console.log('🎬 M8: Bot3D component mounting...')
-    
-    // M8: Sottoscrivi AnimationController IMMEDIATAMENTE per garantire che i listener siano registrati
-    // PRIMA che TTS inizi a parlare
-    console.log('📢 M8: Pre-subscribing to AnimationController at Bot3D level')
-    console.log('   Current listeners before subscribe:', animationController.listeners.size)
-    
-    const unsubscribe = animationController.subscribe((state) => {
-      console.log('📢 M8: Bot3D level listener received state update (isSpeaking:', state.isSpeaking, ')')
-    })
-    
-    console.log('   Current listeners after subscribe:', animationController.listeners.size)
-    
-    return () => {
-      console.log('🧹 M8: Bot3D component unmounting (listener stays registered)')
-      // M8: NON unsubscrivere! Il listener deve rimanere attivo anche se il componente remonta
-      // unsubscribe()  ← COMMENTATO INTENZIONALMENTE
-    }
-  }, [])
+    if (action === 'speaking') return
+    if (animationController.state.isSpeaking && action !== 'thinking') return
+    setAction(action)
+  }, [action])
 
   if (error) {
     return (

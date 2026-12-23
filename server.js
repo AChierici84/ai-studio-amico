@@ -886,7 +886,7 @@ app.post('/api/evaluate-quiz', async (req, res) => {
 // M7: Google Cloud Text-to-Speech endpoint
 app.post('/api/synthesize-tts', async (req, res) => {
   try {
-    const { text, languageCode = 'it-IT', voiceName = 'it-IT-Neural2-A', speakingRate = 1.0, pitch = 0.0 } = req.body
+    const { text, languageCode = 'it-IT', voiceName = 'it-IT-Neural2-F', speakingRate = 1.0, pitch = 0.0 } = req.body
 
     if (!text || typeof text !== 'string') {
       return res.status(400).json({ error: 'Text parameter is required' })

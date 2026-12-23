@@ -50,7 +50,7 @@ async function initializeClient() {
 async function synthesizeText(text, options = {}) {
   const {
     languageCode = 'it-IT',
-    voiceName = 'it-IT-Neural2-A', // Voce italiana neurale
+    voiceName = 'it-IT-Neural2-F', // Voce italiana maschile
     speakingRate = 1.0,
     pitch = 0.0,
     audioEncoding = 'MP3' // MP3, LINEAR16, OGG_OPUS
@@ -85,7 +85,7 @@ async function synthesizeText(text, options = {}) {
 
     console.log(`🎤 M7: Synthesizing text with ${voiceName}...`)
     console.log(`   Text length: ${text.length} chars`)
-    console.log(`   Language: ${languageCode}, Rate: ${speakingRate}`)
+    console.log(`   Language: ${languageCode}, Rate: ${speakingRate}, Pitch: ${pitch}`)
 
     // Sintetizza il testo
     const [response] = await client.synthesizeSpeech(request)
