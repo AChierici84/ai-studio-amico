@@ -1,11 +1,10 @@
 import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import ImageGallery from './ImageGallery'
 import './Whiteboard.css'
 
-function Whiteboard({ text, images = [], isVisualLoading = false, children }) {
-  const safeImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 4) : []
-
+function Whiteboard({ text, images = [], isVisualLoading = false, onImageError, children }) {
   return (
     <div className="whiteboard">
       <div className="whiteboard-content">
@@ -16,20 +15,12 @@ function Whiteboard({ text, images = [], isVisualLoading = false, children }) {
         </div>
         {children}
         {isVisualLoading && (
-          <div className="whiteboard-visual-loader" aria-live="polite" aria-label="Sto generando l'immagine">
+          <div className="whiteboard-visual-loader" aria-live="polite" aria-label="Cerco un'immagine">
             <div className="whiteboard-visual-loader-spinner"></div>
-            <span>Sto preparando l'immagine...</span>
+            <span>Cerco un'immagine…</span>
           </div>
         )}
-        {safeImages.length > 0 && (
-          <div className="whiteboard-previews" aria-label="Anteprime immagini suggerite">
-            {safeImages.map((src, idx) => (
-              <figure className="preview-card" key={`${src}-${idx}`}>
-                <img src={src} alt={`Anteprima didattica ${idx + 1}`} loading="lazy" />
-              </figure>
-            ))}
-          </div>
-        )}
+        <ImageGallery images={images} onImageError={onImageError} />
       </div>
     </div>
   )

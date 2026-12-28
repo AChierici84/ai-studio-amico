@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node server.js",
-    "server": "node server.js"
+    "server": "node server.js",
+    "prova:immagini": "node server/prova-immagini.js"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",

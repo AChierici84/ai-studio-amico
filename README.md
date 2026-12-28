@@ -121,7 +121,7 @@ Leggi [INDEX.md](INDEX.md) o [QUICK_START_M1.md](QUICK_START_M1.md) per iniziare
 ### Lavagna interattiva
 - Rendering Markdown
 - Badge con area e materia in corso
-- Immagini didattiche generate da AI
+- Immagini reali da Wikipedia (Wikimedia Commons), con autore e licenza
 - Aggiornamento asincrono delle immagini (non blocca la risposta testuale)
 
 ### Bot animato
@@ -142,20 +142,21 @@ Leggi [INDEX.md](INDEX.md) o [QUICK_START_M1.md](QUICK_START_M1.md) per iniziare
 - Avvio in modalita standalone su dispositivi compatibili
 
 ### Immagini didattiche
-- Generazione separata dal flusso chat (risposta testuale immediata)
-- Prompt specifici per argomento con vincoli visivi concreti
-- Fallback automatico se la generazione principale fallisce
-- Dimensione e qualità configurabili via `.env`
+- Foto e schemi reali presi dalle voci di Wikipedia, mai generati
+- Ricerca separata dal flusso chat (risposta testuale immediata)
+- L'AI propone le voci e sceglie tra i file trovati: non scrive mai gli indirizzi
+- Filtri per i minori: lista di Wikipedia, parole chiave e scelta dell'AI
+- Didascalia, autore e licenza sotto ogni immagine
 
 ### Archivio lezione
 - Accumulo di tutti i messaggi (studente + Amico) durante la sessione
-- Raccolta di tutte le immagini generate
+- Raccolta di tutte le immagini mostrate
 - Reset automatico a inizio nuova lezione
 
 ### PDF di fine lezione
 - Generato tramite iframe nascosto (nessuna pagina bianca)
 - **Riassunto AI** della lezione in cima (generato da `gpt-4o-mini`)
-- Immagini generate durante la lezione
+- Immagini mostrate durante la lezione, con autore e licenza
 - Trascrizione completa della conversazione
 - Bottone disabilitato con etichetta "Sto generando il riassunto…" durante la chiamata AI
 
@@ -173,7 +174,7 @@ Leggi [INDEX.md](INDEX.md) o [QUICK_START_M1.md](QUICK_START_M1.md) per iniziare
 | Frontend | React 18, Vite |
 | Backend | Node.js, Express 5 (ESM) |
 | AI testo | OpenAI Chat Completions (`gpt-4o-mini`) |
-| AI immagini | OpenAI Images (`gpt-image-1`) |
+| Immagini | API di Wikipedia / Wikimedia Commons |
 | Markdown | react-markdown, remark-gfm |
 | Voce | Web Speech API |
 | PWA | Web App Manifest, Service Worker |
@@ -201,9 +202,6 @@ Crea il file `.env` nella root del progetto:
 OPENAI_API_KEY=sk-...
 PORT=3001
 OPENAI_MODEL=gpt-4o-mini
-OPENAI_IMAGE_MODEL=gpt-image-1
-OPENAI_IMAGE_SIZE=1024x1024
-OPENAI_IMAGE_QUALITY=high
 OPENAI_IO_LOG=true
 OPENAI_IO_LOG_MAX_CHARS=1800
 ```
@@ -259,9 +257,6 @@ Imposta almeno:
 
 Opzionali:
 - `OPENAI_MODEL`
-- `OPENAI_IMAGE_MODEL`
-- `OPENAI_IMAGE_SIZE`
-- `OPENAI_IMAGE_QUALITY`
 - `OPENAI_IO_LOG`
 - `OPENAI_IO_LOG_MAX_CHARS`
 
@@ -308,7 +303,7 @@ ai-studio-amico/
 | Metodo | Percorso | Scopo |
 |--------|----------|-------|
 | POST | `/api/chat` | Risposta testuale + piano visuale |
-| POST | `/api/generate-visuals` | Genera immagini didattiche |
+| POST | `/api/find-images` | Cerca immagini reali su Wikipedia |
 | POST | `/api/extract` | Estrae classe, materia o argomento dal testo |
 | POST | `/api/generate-quiz` | Genera 5 domande del quiz |
 | POST | `/api/generate-photo-quiz` | Genera 5 domande basate sulle foto caricate |
@@ -354,9 +349,6 @@ ai-studio-amico/
 | `OPENAI_API_KEY` | — | Chiave API OpenAI (obbligatoria) |
 | `PORT` | `3001` | Porta del backend |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Modello per chat e riassunti |
-| `OPENAI_IMAGE_MODEL` | `gpt-image-1` | Modello per la generazione immagini |
-| `OPENAI_IMAGE_SIZE` | `1024x1024` | Dimensione immagini generate |
-| `OPENAI_IMAGE_QUALITY` | `high` | Qualità immagini (`standard` o `high`) |
 | `OPENAI_IO_LOG` | `true` in dev | Attiva il log delle chiamate OpenAI |
 | `OPENAI_IO_LOG_MAX_CHARS` | `1800` | Lunghezza massima del testo nei log |
 
@@ -376,7 +368,8 @@ ai-studio-amico/
 ### Le immagini non appaiono
 - Controlla che il backend sia avviato
 - Le immagini arrivano in una richiesta separata: possono comparire con qualche secondo di ritardo
-- Verifica nei log del server la presenza di errori OpenAI
+- Verifica nei log del server la presenza di errori OpenAI o Wikipedia
+- Prova cosa trova una voce: `npm run prova:immagini -- "Fotosintesi clorofilliana"`
 
 ### Il PDF è vuoto o bianco
 - Accertati che ci siano messaggi o immagini nella sessione corrente
@@ -395,6 +388,7 @@ ai-studio-amico/
 
 ## Note
 
-- La generazione immagini aumenta i tempi di risposta e i costi API.
+- Le immagini sono file di Wikimedia Commons: l'AI propone le voci e sceglie tra i file trovati, gli indirizzi arrivano solo dall'API di Wikipedia.
+- Per vedere cosa trova una voce: `npm run prova:immagini -- "Fotosintesi clorofilliana"`.
 - Le immagini vengono richieste solo nelle aree **Studiamo insieme** e **Ripasso**.
 - Il riassunto AI nel PDF consuma token aggiuntivi proporzionali alla lunghezza della lezione.

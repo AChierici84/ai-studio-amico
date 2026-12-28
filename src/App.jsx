@@ -84,14 +84,6 @@ function App() {
     return ''
   }
 
-  const normalizeImageUrls = (images) => {
-    if (!Array.isArray(images)) return []
-
-    return images
-      .map((item) => (typeof item === 'string' ? item.trim() : ''))
-      .filter(Boolean)
-  }
-
   const normalizePhotoPayload = (photos) => {
     if (!Array.isArray(photos)) return []
 
@@ -130,26 +122,10 @@ function App() {
     ])
   }
 
-  const addLessonImages = (images, source = '') => {
-    const cleanImages = normalizeImageUrls(images)
-    if (!cleanImages.length) return
-
+  const addLessonImages = (images) => {
     setLessonImages((prev) => {
-      const known = new Set(prev.map((item) => item.url))
-      const additions = []
-
-      cleanImages.forEach((url) => {
-        if (!known.has(url)) {
-          known.add(url)
-          additions.push({
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-            url,
-            source,
-            createdAt: new Date().toISOString()
-          })
-        }
-      })
-
+      const known = new Set(prev.map((image) => image.url))
+      const additions = images.filter((image) => !known.has(image.url))
       return additions.length ? [...prev, ...additions] : prev
     })
   }
@@ -175,6 +151,13 @@ function App() {
     })
   }
 
+  // Un'immagine che non si apre sparisce dalla lavagna e dal PDF
+  const removeBrokenImage = (url) => {
+    const isGood = (image) => image.url !== url
+    setBoardImages((prev) => prev.filter(isGood))
+    setLessonImages((prev) => prev.filter(isGood))
+  }
+
   const buildAndPrintPdf = (summaryText, nowLabel) => {
     const summaryHtml = summaryText
       ? `<section class="summary-section">
@@ -185,11 +168,11 @@ function App() {
 
     const imagesHtml = lessonImages.length
       ? `<section>
-          <h2>Immagini generate</h2>
-          <div class="images">${lessonImages.map((image, idx) => `
+          <h2>Immagini della lezione</h2>
+          <div class="images">${lessonImages.map((image) => `
             <figure class="image-item">
-              <img src="${escapeHtml(image.url)}" alt="Immagine didattica ${idx + 1}" />
-              <figcaption>Immagine ${idx + 1}${image.source ? ` · ${escapeHtml(image.source)}` : ''}</figcaption>
+              <img src="${escapeHtml(image.url)}" alt="" />
+              <figcaption><strong>${escapeHtml(image.caption)}</strong><br />${escapeHtml(image.credit)}</figcaption>
             </figure>`).join('')}
           </div>
         </section>`
@@ -299,9 +282,8 @@ function App() {
 
   const setSpeakingMessage = (message, action = 'speaking', options = {}) => {
     addLessonEntry('Amico', message)
-    addLessonImages(options.images, 'Risposta AI')
     setBotMessage(message)
-    setBoardImages(Array.isArray(options.images) ? options.images : [])
+    setBoardImages([])
     setBotAction(action)
 
     // Usa SpeechService per la sintesi vocale
@@ -314,44 +296,37 @@ function App() {
     })
   }
 
-  const requestVisualsAsync = async ({ message, reply, visualPlan }) => {
-    if (!(selectedArea === 'study' || selectedArea === 'review')) return
+  // Una ricerca ancora in corso non deve comparire sotto il messaggio successivo
+  const cancelImageSearch = () => {
+    latestVisualRequestRef.current += 1
+    setIsVisualLoading(false)
+  }
 
-    const requestId = Date.now()
-    latestVisualRequestRef.current = requestId
+  // Cerca su Wikipedia immagini reali per la spiegazione, senza far aspettare la risposta
+  const findImagesAsync = async ({ message, reply, imageTopics, imageGoal }) => {
+    if (!imageTopics?.length || !['study', 'review'].includes(selectedArea)) return
+    const requestId = latestVisualRequestRef.current
+    const isCurrent = () => latestVisualRequestRef.current === requestId
+
     setIsVisualLoading(true)
-
     try {
-      const data = await postJson('/api/generate-visuals', {
-        area: selectedArea,
+      const data = await postJson('/api/find-images', {
         classLevel: profile.classLevel,
         subject: profile.subject,
         message,
         reply,
-        imagePrompt: visualPlan?.imagePrompt,
-        visualType: visualPlan?.visualType,
-        visualQuery: visualPlan?.visualQuery,
-        needsSchema: visualPlan?.needsSchema,
-        schemaType: visualPlan?.schemaType,
-        schemaTitle: visualPlan?.schemaTitle,
-        schemaPoints: visualPlan?.schemaPoints
+        imageTopics,
+        imageGoal
       })
+      if (!isCurrent()) return
 
-      if (latestVisualRequestRef.current !== requestId) return
-
-      const nextImages = Array.isArray(data.imagePreviews) ? data.imagePreviews.slice(0, 4) : []
-      if (nextImages.length) {
-        addLessonImages(nextImages, 'Visuale generata')
-        setBoardImages(nextImages)
-      } else {
-        setBoardImages([])
-      }
+      const images = Array.isArray(data.images) ? data.images : []
+      setBoardImages(images)
+      addLessonImages(images)
     } catch (error) {
-      console.error('Errore generazione visual asincrona:', error)
+      console.error('Errore ricerca immagini:', error)
     } finally {
-      if (latestVisualRequestRef.current === requestId) {
-        setIsVisualLoading(false)
-      }
+      if (isCurrent()) setIsVisualLoading(false)
     }
   }
 
@@ -416,8 +391,7 @@ function App() {
     setBoardImages([])
     setStudySourceImages([])
     resetQuizState()
-    latestVisualRequestRef.current = 0
-    setIsVisualLoading(false)
+    cancelImageSearch()
 
     if (areaId === 'quiz') {
       setInteractionPhase('askTopic')
@@ -557,7 +531,7 @@ function App() {
     lines.push('Vuoi altre domande sullo stesso argomento o vuoi cambiare argomento?')
 
     setInteractionPhase('finished')
-    setSpeakingMessage(lines.join('\n'), 'speaking', { images: result.imagePreviews || [] })
+    setSpeakingMessage(lines.join('\n'), 'speaking')
   }
 
   const evaluatePhotoQuiz = async (qa, classLevel, subject, topic, images) => {
@@ -663,6 +637,7 @@ function App() {
       addLessonEntry('Studente', textInput)
     }
 
+    cancelImageSearch()
     setIsChoosing(false)
     setIsThinking(true)
     setBotAction('thinking')
@@ -809,18 +784,11 @@ function App() {
         }
         if (isVoice) updateTopic()
 
-        if (data.imagesEnabled) requestVisualsAsync({
+        findImagesAsync({
           message: textInput,
           reply,
-          visualPlan: {
-            imagePrompt: data.imagePrompt,
-            visualType: data.visualType,
-            visualQuery: data.visualQuery,
-            needsSchema: data.needsSchema,
-            schemaType: data.schemaType,
-            schemaTitle: data.schemaTitle,
-            schemaPoints: data.schemaPoints
-          }
+          imageTopics: data.imageTopics,
+          imageGoal: data.imageGoal
         })
       }
     } catch (error) {
@@ -874,7 +842,7 @@ function App() {
       />
 
       <main className="studio-stage">
-        <Whiteboard text={botMessage} images={boardImages} isVisualLoading={isVisualLoading}>
+        <Whiteboard text={botMessage} images={boardImages} isVisualLoading={isVisualLoading} onImageError={removeBrokenImage}>
           {isChoosing && <ActivityList areas={LEARNING_AREAS} onSelect={handleSwitchArea} />}
         </Whiteboard>
         <div className="studio-bot">

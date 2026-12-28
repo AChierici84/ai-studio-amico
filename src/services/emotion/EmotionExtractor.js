@@ -11,44 +11,41 @@
 
 import { SentimentAnalyzer } from './SentimentAnalyzer.js';
 
+// Qui si legge quello che dice il tutor, non lo studente: restano fuori le parole
+// comuni nelle spiegazioni ("che", "come", "perché", "no", "basta") e la rabbia,
+// che si può ancora chiedere in modo esplicito con speak(testo, { emotion: 'angry' })
+const defaultKeywords = () => ({
+  happy: [
+    'bello', 'bellissimo', 'fantastico', 'fantastica', 'meraviglioso',
+    'meravigliosa', 'stupendo', 'stupenda', 'magnifico', 'magnifica',
+    'perfetto', 'perfetta', 'eccellente', 'eccezionale', 'splendido',
+    'splendida', 'incredibile', 'bravissimo', 'bravissima', 'complimenti',
+    'bravo', 'brava', 'bene', 'fortuna', 'fortunato', 'fortunata',
+    'fortunati', 'felice', 'felici', 'gioia', 'gioioso', 'gioiosa', 'divertente'
+  ],
+  sad: [
+    'triste', 'tristezza', 'pessimo', 'pessima', 'terribile',
+    'orribile', 'brutto', 'brutta', 'bruttissimo', 'bruttissima', 'dolore',
+    'soffrire', 'sofferenza', 'infelice', 'infelici', 'sfortunato',
+    'sfortunata', 'sfortunati', 'disgrazia', 'disgraziatamente', 'peccato',
+    'dispiacere', 'mi dispiace'
+  ],
+  confused: [
+    'non capisco', 'non ho capito', 'non ho sentito', 'non sono sicuro', 'boh'
+  ],
+  angry: []
+});
+
+// Solo parole intere: "ira" non deve scattare dentro "respirare", né "no" dentro "usano"
+const toWords = (text) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
 export class EmotionExtractor {
   constructor() {
     // Initialize sentiment analyzer (M4 feature)
     this.sentimentAnalyzer = new SentimentAnalyzer();
 
     // Keep keyword mapping as fallback (M3 legacy)
-    this.emotionKeywords = {
-      happy: [
-        'bello', 'bellissimo', 'fantastico', 'fantastica', 'meraviglioso',
-        'meravigliosa', 'stupendo', 'stupenda', 'magnifico', 'magnifica',
-        'perfetto', 'perfetta', 'eccellente', 'eccezionale', 'splendido',
-        'splendida', 'incredibile', 'bravissimo', 'bravissima', 'complimenti',
-        'bravo', 'brava', 'bene', 'bene!', 'fortuna', 'fortunato', 'fortunata',
-        'fortunati', 'felice', 'felici', 'gioia', 'gioioso', 'gioiosa', 'divertente'
-      ],
-      sad: [
-        'triste', 'tristezza', 'male', 'male!', 'pessimo', 'pessima', 'terribile',
-        'orribile', 'brutto', 'brutta', 'buttissimo', 'buttissima', 'dolore',
-        'dolore!', 'soffrire', 'soffrenza', 'infelice', 'infelici', 'sfortunato',
-        'sfortunata', 'sfortunati', 'disgrazia', 'disgraziatamente', 'peccato',
-        'peccato!', 'dispiacere', 'dispiacere!'
-      ],
-      confused: [
-        'cosa', 'cosa?', 'che', 'che?', 'come', 'come?', 'donde', 'donde?',
-        'perché', 'perche?', 'confuso', 'confusa', 'confusi', 'confuse',
-        'perplessità', 'perplessità...', 'incertezza', 'incertezza...', 'dubbio',
-        'dubbio?', 'aiuto', 'aiuto!', 'help', 'help!', 'non capisco', 'non so',
-        'non so...', 'boh', 'boh?', 'strano', 'strana', 'strano...', 'difficile',
-        'difficile...', 'complicato', 'complicata'
-      ],
-      angry: [
-        'arrabbiato', 'arrabbiata', 'arrabbiati', 'arrabbiato!', 'rabbia', 'rabbia!',
-        'rabbia!!!', 'infuriato', 'infuriata', 'furioso', 'furiosa', 'furiosi', 'furiose',
-        'ira', 'ira!', 'ira!!!', 'cattivo', 'cattiva', 'cattivi', 'cattive', 'male!!',
-        'male!!!', 'terribile!', 'orribile!', 'pessimo!', 'pessima!', 'odio', 'odio!',
-        'odio!!!', 'basta', 'basta!', 'basta!!!', 'no', 'no!', 'no!!!', 'assolutamente no'
-      ]
-    };
+    this.emotionKeywords = defaultKeywords();
   }
 
   /**
@@ -133,13 +130,13 @@ export class EmotionExtractor {
    * Keyword matching (fallback method, M3 legacy)
    */
   _extractFromKeywords(text) {
-    const lowerText = text.toLowerCase();
+    const words = toWords(text);
     let highestScore = 0;
     let detectedEmotion = 'neutral';
 
     for (const [emotion, keywords] of Object.entries(this.emotionKeywords)) {
       const matches = keywords.filter(keyword =>
-        lowerText.includes(keyword)
+        words.includes(toWords(keyword))
       ).length;
 
       if (matches > highestScore) {
@@ -172,38 +169,6 @@ export class EmotionExtractor {
    * Reset a default keywords
    */
   resetKeywords() {
-    // Reinitialize with defaults
-    this.emotionKeywords = {
-      happy: [
-        'bello', 'bellissimo', 'fantastico', 'fantastica', 'meraviglioso',
-        'meravigliosa', 'stupendo', 'stupenda', 'magnifico', 'magnifica',
-        'perfetto', 'perfetta', 'eccellente', 'eccezionale', 'splendido',
-        'splendida', 'incredibile', 'bravissimo', 'bravissima', 'complimenti',
-        'bravo', 'brava', 'bene', 'bene!', 'fortuna', 'fortunato', 'fortunata',
-        'fortunati', 'felice', 'felici', 'gioia', 'gioioso', 'gioiosa', 'divertente'
-      ],
-      sad: [
-        'triste', 'tristezza', 'male', 'male!', 'pessimo', 'pessima', 'terribile',
-        'orribile', 'brutto', 'brutta', 'buttissimo', 'buttissima', 'dolore',
-        'dolore!', 'soffrire', 'soffrenza', 'infelice', 'infelici', 'sfortunato',
-        'sfortunata', 'sfortunati', 'disgrazia', 'disgraziatamente', 'peccato',
-        'peccato!', 'dispiacere', 'dispiacere!'
-      ],
-      confused: [
-        'cosa', 'cosa?', 'che', 'che?', 'come', 'come?', 'donde', 'donde?',
-        'perché', 'perche?', 'confuso', 'confusa', 'confusi', 'confuse',
-        'perplessità', 'perplessità...', 'incertezza', 'incertezza...', 'dubbio',
-        'dubbio?', 'aiuto', 'aiuto!', 'help', 'help!', 'non capisco', 'non so',
-        'non so...', 'boh', 'boh?', 'strano', 'strana', 'strano...', 'difficile',
-        'difficile...', 'complicato', 'complicata'
-      ],
-      angry: [
-        'arrabbiato', 'arrabbiata', 'arrabbiati', 'arrabbiato!', 'rabbia', 'rabbia!',
-        'rabbia!!!', 'infuriato', 'infuriata', 'furioso', 'furiosa', 'furiosi', 'furiose',
-        'ira', 'ira!', 'ira!!!', 'cattivo', 'cattiva', 'cattivi', 'cattive', 'male!!',
-        'male!!!', 'terribile!', 'orribile!', 'pessimo!', 'pessima!', 'odio', 'odio!',
-        'odio!!!', 'basta', 'basta!', 'basta!!!', 'no', 'no!', 'no!!!', 'assolutamente no'
-      ]
-    };
+    this.emotionKeywords = defaultKeywords();
   }
 }

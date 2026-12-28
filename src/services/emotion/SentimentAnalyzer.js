@@ -3,7 +3,8 @@
  * Sentiment analysis using sentiment library
  *
  * Maps sentiment score (-5 to +5) → emotion with confidence
- * Pre-trained vocabulary: English + extended words
+ * Vocabolario solo italiano: con quello inglese della libreria le parole
+ * italiane venivano lette come inglesi (es. "no") o ignorate
  */
 
 import Sentiment from 'sentiment';
@@ -20,9 +21,8 @@ export class SentimentAnalyzer {
    * Aggiungi mappature custom per parole italiane
    */
   addItalianWords() {
-    // Happy/positive words
-    this.analyzer.words = {
-      ...this.analyzer.words,
+    const labels = {
+      // Happy/positive words
       'bellissimo': 3,
       'bellissima': 3,
       'fantastico': 3,
@@ -65,11 +65,11 @@ export class SentimentAnalyzer {
       'pessima': -3,
       'brutto': -2,
       'brutta': -2,
-      'buttissimo': -3,
-      'buttissima': -3,
+      'bruttissimo': -3,
+      'bruttissima': -3,
       'dolore': -3,
       'soffrire': -2,
-      'soffrenza': -3,
+      'sofferenza': -3,
       'infelice': -2,
       'infelici': -2,
       'sfortunato': -2,
@@ -79,58 +79,8 @@ export class SentimentAnalyzer {
       'disgraziatamente': -2,
       'peccato': -1,
       'dispiacere': -2,
-      
-      // Angry/aggressive words
-      'rabbia': -3,
-      'arrabbiato': -3,
-      'arrabbiata': -3,
-      'arrabbiati': -3,
-      'infuriato': -3,
-      'infuriata': -3,
-      'furioso': -3,
-      'furiosa': -3,
-      'furiosi': -3,
-      'furiose': -3,
-      'ira': -3,
-      'cattivo': -2,
-      'cattiva': -2,
-      'cattivi': -2,
-      'cattive': -2,
-      'male': -2,
-      'male!': -2,
-      'male!!': -3,
-      'odio': -3,
-      'basta': -2,
-      'basta!': -3,
-      'no': -1,
-      'no!': -2,
-      
-      // Confused/uncertain words
-      'confuso': -1,
-      'confusa': -1,
-      'confusi': -1,
-      'confuse': -1,
-      'perplessità': -1,
-      'incertezza': -1,
-      'dubbio': -1,
-      'aiuto': -1,
-      'help': -1,
-      'boh': -1,
-      'strano': -1,
-      'strana': -1,
-      'difficile': -1,
-      'complicato': -1,
-      'complicata': -1,
-      'cosa?': -1,
-      'come?': -1,
-      'perché?': -1,
-      'dove?': -1,
-      'quando?': 0,
-      'chi?': 0,
-      'cosa': -1,
-      'come': -1,
-      'perché': -1,
     };
+    this.analyzer.registerLanguage('it', { labels });
   }
 
   /**
@@ -138,7 +88,7 @@ export class SentimentAnalyzer {
    * Normalizzato a -1 to 1
    */
   analyzeSentiment(text) {
-    const result = this.analyzer.analyze(text);
+    const result = this.analyzer.analyze(text, { language: 'it' });
     // result.score è -5 to 5, normalizza a -1 to 1
     const normalizedScore = Math.max(-1, Math.min(1, result.score / 5));
     return normalizedScore;
@@ -147,14 +97,14 @@ export class SentimentAnalyzer {
   /**
    * Mappa sentiment score → emozione base
    * score: -1 to 1
+   * Mai 'angry': il tutor parla a bambini, e un testo dal contenuto duro
+   * (una guerra, "l'ira di Achille") non deve farlo arrabbiare
    */
   scoreToEmotion(score) {
     if (score > 0.5) {
       return 'happy';
     } else if (score > 0.2) {
       return 'neutral_positive';
-    } else if (score < -0.5) {
-      return 'angry';  // intenso
     } else if (score < -0.2) {
       return 'sad';
     } else {
@@ -226,7 +176,6 @@ export class SentimentAnalyzer {
     if (score > 0.2) emotions.push('neutral_positive');
     if (score > -0.2 && score < 0.2) emotions.push('neutral');
     if (score < -0.2) emotions.push('sad');
-    if (score < -0.5) emotions.push('angry');
 
     return {
       primary: baseEmotion,
