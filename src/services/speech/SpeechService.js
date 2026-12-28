@@ -522,11 +522,13 @@ class SpeechService {
       .replace(/^\s*[-*+]\s+/gm, '') // unordered list markers
       .replace(/^\s*\d+\.\s+/gm, '') // ordered list markers
       .replace(/[|]/g, ' ') // table separators
+      .replace(/\s*[→⇒]\s*/g, ', ') // frecce tra i passaggi
       .replace(/[*_~>#]/g, '') // emphasis and quote markers
       .replace(/\n{2,}/g, '. ') // paragraph pause
       .replace(/\n/g, ', ') // short pause on line break
       .replace(/\s+([,.;!?])/g, '$1') // no spaces before punctuation
-      .replace(/([!?:;])[.,]/g, '$1') // a capo dopo "!" o ":": niente doppia punteggiatura
+      .replace(/([!?:;])[.,]+/g, '$1') // a capo dopo "!" o ":": niente doppia punteggiatura
+      .replace(/\.[.,]*,[.,]*|(?<!\.)\.\.(?!\.)/g, '.') // lo stesso dopo un punto; i puntini restano
       .replace(/\s+/g, ' ')
       .trim()
   }

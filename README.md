@@ -148,6 +148,13 @@ Leggi [INDEX.md](INDEX.md) o [QUICK_START_M1.md](QUICK_START_M1.md) per iniziare
 - Filtri per i minori: lista di Wikipedia, parole chiave e scelta dell'AI
 - Didascalia, autore e licenza sotto ogni immagine
 
+### Memoria delle correzioni
+
+- Se lo studente corregge una risposta, l'AI verifica chi ha ragione: se l'errore c'era, salva la regola giusta in `server/memoria/correzioni.json` e la segue nelle domande successive
+- `server/memoria/correzioni-base.json` contiene le regole controllate a mano, valide per tutti: si possono aggiungere con `topic`, `rule` e `mistake`
+- Calcoli, dubbi e correzioni passano da un secondo controllo prima di arrivare sulla lavagna (`OPENAI_REVIEW_MODEL` per usare un modello più capace)
+- Su Hugging Face il disco si azzera a ogni riavvio: serve lo spazio persistente con `CORRECTIONS_FILE=/data/correzioni.json`, oppure si copiano le regole buone in `correzioni-base.json`
+
 ### Archivio lezione
 - Accumulo di tutti i messaggi (studente + Amico) durante la sessione
 - Raccolta di tutte le immagini mostrate

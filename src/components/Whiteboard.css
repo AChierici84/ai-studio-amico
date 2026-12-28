@@ -78,6 +78,20 @@
   margin: 0 0 var(--square) 28px;
 }
 
+/* Righe non troppo lunghe: su uno schermo grande si perde il segno */
+.whiteboard-markdown > :not(table, pre) {
+  max-width: 38em;
+}
+
+.whiteboard-markdown li + li {
+  margin-top: calc(var(--square) / 2);
+}
+
+.whiteboard-markdown li::marker {
+  color: #1F6FA0;
+  font-weight: 700;
+}
+
 /* Un elenco con paragrafi dentro resta compatto */
 .whiteboard-markdown li > p {
   margin: 0;

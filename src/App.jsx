@@ -185,7 +185,7 @@ function App() {
             const speakerClass = entry.speaker === 'Amico' ? 'entry entry-bot' : 'entry entry-user'
             return `<article class="${speakerClass}">
               <header><strong>${escapeHtml(entry.speaker)}</strong><span>${escapeHtml(formatPrintDate(entry.createdAt))}</span></header>
-              <p>${escapeHtml(entry.text).replace(/\n/g, '<br />')}</p>
+              <p>${escapeHtml(entry.text).replace(/\*\*/g, '').replace(/\n{2,}/g, '\n').replace(/\n/g, '<br />')}</p>
             </article>`
           }).join('')}</div>
         </section>`

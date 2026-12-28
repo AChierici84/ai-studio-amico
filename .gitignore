@@ -33,3 +33,7 @@ Thumbs.db
 
 server/config/google-tts-key.json
 *.service-account.json
+
+# Correzioni imparate dal robot
+server/memoria/correzioni.json
+server/memoria/correzioni.json.tmp
