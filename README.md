@@ -247,25 +247,20 @@ La build viene generata nella cartella `dist`.
 
 Questa app e **full stack** (frontend React + backend Express), quindi va pubblicata come **Docker Space**.
 
-### 1. Crea uno Space
-- Vai su Hugging Face Spaces
-- Crea un nuovo Space
-- Seleziona **SDK: Docker**
-- Collega il repository oppure carica i file
+### 1. Pubblicazione automatica da GitHub
+A ogni push su `3dbot`, `.github/workflows/huggingface.yml` copia i file nello Space `AChierici84/StudioAmico` (esclusi `MODELLO/` e le patch). I file tolti da GitHub spariscono anche dallo Space.
 
-### 2. File necessari (gia inclusi)
-- `Dockerfile`
-- `.dockerignore`
-- `server.js` (serve API + frontend buildato)
+- Su Hugging Face crea un token con permesso di scrittura sullo Space
+- Su GitHub salvalo in Settings > Secrets and variables > Actions con il nome `HF_TOKEN`
 
-### 3. Configura i Secrets nello Space
-Imposta almeno:
-- `OPENAI_API_KEY` (obbligatoria)
+### 2. Secrets dello Space
+- `OPENAI_API_KEY` (obbligatorio)
+- `GOOGLE_TTS_CREDENTIALS`: tutto il contenuto del file JSON del service account Google. Senza, si usa la voce del browser
 
-Opzionali:
-- `OPENAI_MODEL`
-- `OPENAI_IO_LOG`
-- `OPENAI_IO_LOG_MAX_CHARS`
+### 3. Variables dello Space (facoltative)
+- `OPENAI_MODEL`, `OPENAI_REVIEW_MODEL`, `OPENAI_IO_LOG`, `OPENAI_IO_LOG_MAX_CHARS`
+- `CORRECTIONS_FILE=/data/correzioni.json`, solo con uno spazio persistente collegato a `/data`
+- `VITE_BOT_3D_ENABLED`, `VITE_GOOGLE_TTS_VOICE`, `VITE_GOOGLE_TTS_RATE`, `VITE_GOOGLE_TTS_PITCH`: hanno già un valore nel `Dockerfile` e si applicano solo ricostruendo lo Space
 
 Nota: la porta e gestita da `PORT` e nel Dockerfile e gia impostata a `7860`.
 

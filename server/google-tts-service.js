@@ -3,7 +3,7 @@
  * Backend service per sintetizzare audio usando Google Cloud TTS con Service Account
  * 
  * Features:
- * - Autenticazione con Service Account (file JSON)
+ * - Autenticazione con Service Account (file JSON, o secret GOOGLE_TTS_CREDENTIALS)
  * - Supporto per lingue e voci multiple
  * - Ritorno di audio in formato base64
  * - Cache opzionale per performances
@@ -28,13 +28,17 @@ async function initializeClient() {
   }
 
   try {
-    client = new TextToSpeechClient({
-      keyFilename: CREDENTIALS_PATH
-    })
+    // Online la chiave arriva da un secret con il contenuto del file JSON, in locale dal file
+    const secret = process.env.GOOGLE_TTS_CREDENTIALS
+    client = new TextToSpeechClient(secret
+      ? { credentials: JSON.parse(secret) }
+      : { keyFilename: CREDENTIALS_PATH })
     isInitialized = true
     console.log('✅ M7: Google Cloud TTS client initialized')
     return { success: true }
   } catch (error) {
+    // L'errore di JSON.parse riporta un pezzo della chiave: non deve finire nei log
+    if (error instanceof SyntaxError) error = new Error('GOOGLE_TTS_CREDENTIALS non contiene un JSON valido')
     initError = error
     console.error('❌ M7: Failed to initialize Google Cloud TTS client:', error.message)
     return { success: false, error: error.message }

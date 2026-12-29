@@ -1,0 +1,31 @@
+# A ogni push su 3dbot copia i file nello Space di Hugging Face, che poi si ricostruisce da solo.
+# Serve il secret HF_TOKEN nel repository GitHub (Settings > Secrets and variables > Actions).
+name: Pubblica su Hugging Face
+
+on:
+  push:
+    branches: [3dbot]
+
+concurrency:
+  group: huggingface
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: huggingface/hub-sync@v0.4.0
+        with:
+          github_repo_id: ${{ github.repository }}
+          huggingface_repo_id: AChierici84/StudioAmico
+          hf_token: ${{ secrets.HF_TOKEN }}
+          repo_type: space
+          space_sdk: docker
+          # Sorgenti Blender e patch: non servono all'app
+          exclude: |
+            MODELLO/*
+            *.patch
